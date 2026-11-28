@@ -48,12 +48,12 @@
 | `CLAUDE.md` | 主控规则（基于原文改写），可以链接成 `~/.claude/CLAUDE.md` |
 | `CODEX.md` | Codex 规则（干活和审查），可以链接成 `~/.codex/AGENTS.md` |
 | `GEMINI.md` | AGY 里 Gemini 的规则，`agy-ask` 会自动带上 |
-| `gemini-app-gem.md` | Gemini App 军师 Gem 的指令 |
+| `gemini-skills/junshi/SKILL.md` | Gemini App 的「军师」skill（上传到 Gemini 即可） |
 | `skills/multi-agent-sop/` | Skill：在任意任务里用 `/multi-agent-sop` 调起整套流程（Claude Code 和 Codex 都能用） |
 | `bin/codex-worker` | 派活：固定档位，只能写工作树 |
 | `bin/codex-review` | PR 审查：分两级，按改动的文件决定推理深度 |
 | `bin/agy-ask` | 只读调用 AGY 里的 Gemini（**需要按 agy CLI 的实际参数改一行**） |
-| `bin/gemini-relay` | 打包 brief → 复制到剪贴板 → 打开 Gem；回复从剪贴板写回文件（macOS） |
+| `bin/gemini-relay` | 打包 brief（开头带 `/junshi`）→ 复制到剪贴板 → 打开 Gemini；回复从剪贴板写回文件（macOS） |
 | `install.sh` | 一键安装（全部用软链接，`git pull` 后自动更新） |
 
 ## 4. 安装与调用
@@ -73,7 +73,7 @@ git clone https://github.com/JensenYang226/multi-agent-sop.git ~/multi-agent-sop
 ```
 
 然后：
-1. 在 Gemini App 新建 Gem"军师"，指令粘贴 `gemini-app-gem.md`；在 `~/.zshrc` 加 `export GEM_URL=<Gem 网址>`（不要写进仓库）。
+1. 打开 https://gemini.google.com → 设置 → Skills → 上传 `gemini-skills/junshi/SKILL.md`（上传目前只有网页版和 Mac 版支持；也可以选"手动创建"，把名字 `junshi`、描述和正文粘进去）。以后在对话里输入 `/junshi` 就能调用。
 2. 按 `agy --help` 改 `bin/agy-ask` 里的 `AGY_RUN` 那一行。
 3. 用 `codex exec --help` 核对 `codex-worker` / `codex-review` 用到的参数；模型名可以用环境变量 `CODEX_WORKER_MODEL`、`CODEX_REVIEW_MODEL`、`AGY_MODEL` 设置。
 

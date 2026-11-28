@@ -19,4 +19,4 @@ if [[ "${1:-}" == "--rules" ]]; then
 fi
 
 case ":$PATH:" in *":$HOME/bin:"*) ;; *) echo "提示：把 ~/bin 加入 PATH：echo 'export PATH=\"\$HOME/bin:\$PATH\"' >> ~/.zshrc";; esac
-echo "安装完成。还需要：1) 在 ~/.zshrc 加 export GEM_URL=你的军师Gem地址（不要写进仓库）；2) 按 agy --help 改 bin/agy-ask 里的 AGY_RUN 并提交。"
+echo "安装完成。还需要：1) 在 gemini.google.com → 设置 → Skills 上传 gemini-skills/junshi/SKILL.md；2) 按 agy --help 改 bin/agy-ask 里的 AGY_RUN 并提交。"

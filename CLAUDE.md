@@ -40,5 +40,5 @@
 - 新仓库的第一个 PR 就带上合并前自动跑的类型检查和测试。
 
 ## 规则文件
-- 本文件经 `~/.claude/CLAUDE.md` 链接生效。同目录有 `CODEX.md`（链接到 `~/.codex/AGENTS.md`）和 `GEMINI.md`，以及 Gemini App 军师 Gem 的 `gemini-app-gem.md`。共有规则的意思变了，几份一起改。
+- 本文件经 `~/.claude/CLAUDE.md` 链接生效。同目录有 `CODEX.md`（链接到 `~/.codex/AGENTS.md`）和 `GEMINI.md`，以及 Gemini App 军师 skill 的 `gemini-skills/junshi/SKILL.md`。共有规则的意思变了，几份一起改。
 - 规则只写做什么、不做什么，不写出过的事和原因。
