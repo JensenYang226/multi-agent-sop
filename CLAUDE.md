@@ -10,6 +10,16 @@
 - 读大文件、全仓搜索、跑长日志，先想能不能交给 Codex 带回结论；自己只读要改的那部分。
 - 不另开子 Agent 去搜索或调研，这类事交给 Codex 或 Gemini Deep Research。
 
+## 调度通道
+- 能看到 Agent Mesh 的 `mesh_*` 工具时（Claude Cage 里），派活、审查、问 AGY 都走它，不用 `bin/` 里的脚本：
+  - 任务写进 `.collab/tasks/<编号>.md`，用 `mesh_create_conversation`（`prompt_file` 指向这个文件，`target` 选协作者），放着不等，需要结果时再 `mesh_wait_reply`；追加用 `mesh_send_message`；跑偏了用 `mesh_cancel_conversation`。
+  - 协作者按名字选：`codex-worker`（可写，high）、`codex-deep`（可写，xhigh，只给钱、权限、登录、对外消息相关的任务）、`codex-review`（只读，high）、`codex-review-deep`（只读，xhigh，改动碰到上述敏感文件时用）、`antigravity`（AGY，共享额度）。
+  - AGY 那边没法强制只读：任务第一行写"只读，不修改任何文件"，交回后用 `git status` 确认没有改动。
+  - 浏览器和需要登录的调研仍用 `codex-worker --browser`（Agent Mesh 里的可写模式不能联网）。
+- 没有 Agent Mesh 时，用下文的 `codex-worker`、`codex-review`、`agy-ask` 脚本。
+- Gemini App 两种情况都走 `gemini-relay`，Agent Mesh 连不到它。
+- 下文写的脚本用法，在有 Agent Mesh 时换成对应的 mesh 调用，规则不变。
+
 ## 派活给 Codex
 - 交给 Codex：后端、算法、数据处理、性能、修 bug 的排查、超过一个小函数的非页面代码。你定接口和验收标准。
 - 自己做：前端和视觉、要和页面来回对接口的功能、十几行以内的改动、修审查发现的小问题。

@@ -13,6 +13,9 @@ description: 多 Agent 协作标准流程。Claude 当主控，Codex 写后端�
 - AGY 是几个人共享的：只用 `agy-ask` 做小而急、要看仓库的事。
 - Gemini App 是独享的：大方案的第二份、Deep Research 调研、文案审查都走 `gemini-relay`。
 
+## 调度通道
+能看到 `mesh_*` 工具（Claude Cage + Agent Mesh）时：`codex-worker` / `codex-review` / `agy-ask` 都换成 `mesh_create_conversation`（`prompt_file` 指向 `.collab/tasks/` 里的任务文件，`target` 选 `codex-worker`、`codex-deep`、`codex-review`、`codex-review-deep`、`antigravity`），用 `mesh_wait_reply` 取回结果。浏览器任务和 Gemini App 照旧用脚本。
+
 ## 步骤
 1. **理解需求**：查代码、数据、线上状态。小需求直接做，跳到第 5 步。
 2. **两份独立方案**（大需求）：
