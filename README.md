@@ -82,17 +82,18 @@ git clone https://github.com/JensenYang226/multi-agent-sop.git ~/multi-agent-sop
 - Claude Code 云端会话：让它把这个仓库加进会话（add repo），再按 `skills/multi-agent-sop/SKILL.md` 执行。云端没有你本机的 Codex / Gemini 登录状态，通常只能用到流程和规则部分。
 - 更新规则：直接在仓库里改、提交，各台机器 `git pull` 就生效。
 
-## 5. 在 Claude Cage + Agent Mesh 里用（更简单）
+## 5. 在 Claude Cage 里用（脚本为主，Agent Mesh 作补充）
 
-[Agent Mesh](https://github.com/pomelopaw/agent-mesh) 是 Claude Cage 的插件，Claude 可以通过 MCP 工具直接给本机的 Codex 和 Antigravity 派活。装了它之后：
+在 Cage 虚拟机里装好并登录 Codex 和 Antigravity CLI（它们能访问宿主机的共享文件夹，用的也是同一个账号额度），脚本就能直接用。**默认用脚本**：后台跑完才通知 Claude，等待期间不消耗 Claude 额度。
 
-| 原来 | 现在 |
+[Agent Mesh](https://github.com/pomelopaw/agent-mesh) 的 `mesh_wait_reply` 每次最多等 120 秒，长任务要反复调用，每次都会重发整个上下文，比较费 Claude 额度。所以只在这几种情况用它：
+
+| 情况 | 为什么用 Agent Mesh |
 |---|---|
-| `codex-worker` / `codex-review` 脚本，要核对 `codex exec` 参数 | Agent Mesh 走 Codex 官方的 `app-server` 接口，参数由插件处理，**不用核对** |
-| `agy-ask` 脚本，要按 agy CLI 改一行 | Agent Mesh 通过 Antigravity 的本地接口调用，**不用改** |
-| 档位写在脚本里 | 档位（只读/可写、推理深度、模型）在 Agent Mesh 面板里按协作者设置 |
-| 结果写到 `.collab/reports/` | 结果在 Agent Mesh 的会话历史里，`mesh_wait_reply` 取回 |
-| Gemini App 手动转交 | **不变**，仍然用 `gemini-relay`（Agent Mesh 连不到 Gemini App） |
+| 需要登录的网页任务 | 用宿主机上已经登录的浏览器 |
+| 脚本调不通 | 插件走 Codex 官方 `app-server` 和 Antigravity 本地接口，不依赖命令行参数 |
+| 想在面板里看进度、随时取消 | 插件自带界面 |
+| 想接 DeepSeek、Gemini API 等 API 模型 | 插件支持兼容 OpenAI 格式的接口 |
 
 **设置步骤**
 1. Claude Cage → 插件 → 插件市场，安装 Agent Mesh。
@@ -107,12 +108,11 @@ git clone https://github.com/JensenYang226/multi-agent-sop.git ~/multi-agent-sop
 | `codex-review-deep` | Codex | read-only | xhigh | 改动碰到敏感文件时的审查 |
 | `antigravity` | Antigravity | — | — | 审文案、小而急的仓库问题（共享额度） |
 
-4. 照常使用：说"按协作流程做"或者 `/multi-agent-sop`。`CLAUDE.md` 发现有 `mesh_*` 工具会自动改走 Agent Mesh。
+4. 照常使用：说"按协作流程做"或者 `/multi-agent-sop`。`CLAUDE.md` 默认用脚本，只在上表的情况下才改走 Agent Mesh，等待时先做完自己的事，再一次等满 120 秒。
 
 **要注意的**
 - 协作项目是按项目配置的，每个新项目都要在面板里建一次。
 - AGY 那边插件没法强制只读，规则里要求任务第一行写明只读，交回后用 `git status` 核对。
-- Agent Mesh 里可写模式的 Codex 不能联网，所以浏览器、需要登录的调研仍然用 `codex-worker --browser` 脚本。
 - 可选：Agent Mesh 支持自定义 OpenAI 兼容接口。Gemini API（AI Studio）也提供 OpenAI 兼容接口，可以作为一个能自动调用的 Gemini 协作者。但它用的是 API 额度（免费层或按量付费），**不是** AI Pro 订阅的额度，限额和数据政策请自己确认。
 
 ## 6. 没有照搬的部分

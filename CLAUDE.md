@@ -11,14 +11,12 @@
 - 不另开子 Agent 去搜索或调研，这类事交给 Codex 或 Gemini Deep Research。
 
 ## 调度通道
-- 能看到 Agent Mesh 的 `mesh_*` 工具时（Claude Cage 里），派活、审查、问 AGY 都走它，不用 `bin/` 里的脚本：
-  - 任务写进 `.collab/tasks/<编号>.md`，用 `mesh_create_conversation`（`prompt_file` 指向这个文件，`target` 选协作者），放着不等，需要结果时再 `mesh_wait_reply`；追加用 `mesh_send_message`；跑偏了用 `mesh_cancel_conversation`。
-  - 协作者按名字选：`codex-worker`（可写，high）、`codex-deep`（可写，xhigh，只给钱、权限、登录、对外消息相关的任务）、`codex-review`（只读，high）、`codex-review-deep`（只读，xhigh，改动碰到上述敏感文件时用）、`antigravity`（AGY，共享额度）。
-  - AGY 那边没法强制只读：任务第一行写"只读，不修改任何文件"，交回后用 `git status` 确认没有改动。
-  - 浏览器和需要登录的调研仍用 `codex-worker --browser`（Agent Mesh 里的可写模式不能联网）。
-- 没有 Agent Mesh 时，用下文的 `codex-worker`、`codex-review`、`agy-ask` 脚本。
-- Gemini App 两种情况都走 `gemini-relay`，Agent Mesh 连不到它。
-- 下文写的脚本用法，在有 Agent Mesh 时换成对应的 mesh 调用，规则不变。
+- 默认用 `bin/` 里的脚本（`codex-worker`、`codex-review`、`agy-ask`），放后台跑，跑完会收到通知，等待期间不消耗额度。
+- 能看到 Agent Mesh 的 `mesh_*` 工具时，只在这几种情况用它：需要宿主机上已登录浏览器的网页任务；脚本调不通（命令找不到、参数报错、没登录）；他要求在面板里看进度。用法：
+  - 任务写进 `.collab/tasks/<编号>.md`，用 `mesh_create_conversation`（`prompt_file` 指向这个文件，`target` 选协作者）。
+  - 发出后先把自己能做的事全部做完，最后才调用 `mesh_wait_reply`，`timeout_seconds` 设为 120；不要连续空等。追加用 `mesh_send_message`，跑偏了用 `mesh_cancel_conversation`。不调用 `mesh_get_history`，除非回执不够用。
+  - 协作者按名字选：`codex-worker`（可写，high）、`codex-deep`（可写，xhigh）、`codex-review`（只读，high）、`codex-review-deep`（只读，xhigh）、`antigravity`（AGY）。AGY 任务第一行写"只读，不修改任何文件"，交回后用 `git status` 确认。
+- Gemini App 始终走 `gemini-relay`。
 
 ## 派活给 Codex
 - 交给 Codex：后端、算法、数据处理、性能、修 bug 的排查、超过一个小函数的非页面代码。你定接口和验收标准。
@@ -35,7 +33,7 @@
 
 ## 联网与浏览器
 - 读文档、看页面效果、本地 UI 验收、搜一两次核对一个事实，自己做。
-- 要登录的后台、多步或跨网站的流程、要反复尝试的：交给 Codex（`codex-worker --browser <目录> "任务"`），写清网址、步骤和要带回什么。
+- 要登录的后台、多步或跨网站的流程、要反复尝试的：交给 Codex，写清网址、步骤和要带回什么。需要已登录状态时，有 Agent Mesh 就走宿主机的协作者（`codex-worker`），没有就用 `codex-worker --browser <目录> "任务"`。
 - 不需要登录的大范围调研：用 `gemini-relay brief --research` 交给 Gemini Deep Research，写清问题、范围、时间段，要求附来源。
 
 ## 审查
