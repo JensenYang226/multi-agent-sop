@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# gemini-relay: 把任务打包给 Gemini App 的「军师」Gem（独享额度），再把回复收回来。macOS。
+# 用法：
+#   gemini-relay brief [--copy|--research] <目录> "任务"   生成材料 → 复制到剪贴板 → 打开 Gem
+#   gemini-relay save <目录>                              把剪贴板里军师的回复写回 .collab/
+# 背景材料可以提前写进 <目录>/.collab/context.md，会自动附上（只放原话和必要背景，不放 Claude 的草稿）。
+set -euo pipefail
+GEM_URL="${GEM_URL:-https://gemini.google.com/gem/在这里填你的Gem地址}"
+
+cmd="${1:-}"; shift || true
+case "$cmd" in
+  brief)
+    TYPE="方案"
+    case "${1:-}" in --copy) TYPE="文案"; shift ;; --research) TYPE="调研"; shift ;; esac
+    [[ $# -eq 2 ]] || { sed -n '3,6p' "$0"; exit 2; }
+    DIR="$(cd "$1" && pwd)"; TASK="$2"
+    mkdir -p "$DIR/.collab/relay"
+    F="$DIR/.collab/relay/brief-$(date +%Y%m%d-%H%M%S).md"
+    {
+      echo "【$TYPE】"; echo; echo "$TASK"
+      if [[ -f "$DIR/.collab/context.md" ]]; then echo; echo "## 背景"; cat "$DIR/.collab/context.md"; fi
+    } > "$F"
+    echo "$TYPE" > "$DIR/.collab/relay/last-type"
+    pbcopy < "$F"; open "$GEM_URL"
+    echo "已复制到剪贴板并打开军师 Gem：$F"
+    echo "回复完成后，复制回复全文，然后运行：gemini-relay save $DIR"
+    ;;
+  save)
+    [[ $# -eq 1 ]] || { sed -n '3,6p' "$0"; exit 2; }
+    DIR="$(cd "$1" && pwd)"
+    TYPE="$(cat "$DIR/.collab/relay/last-type" 2>/dev/null || echo 方案)"
+    case "$TYPE" in 方案) OUT="plan-gemini.md" ;; 文案) OUT="copy-gemini.md" ;; *) OUT="research-gemini.md" ;; esac
+    pbpaste > "$DIR/.collab/$OUT"
+    echo "已保存：$DIR/.collab/$OUT（$(wc -l < "$DIR/.collab/$OUT") 行）"
+    ;;
+  *) sed -n '2,7p' "$0"; exit 2 ;;
+esac

@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# codex-worker: 让 Codex 在指定工作树里干活。固定档位，只能写工作树。
+# 用法：
+#   codex-worker [--deep] [--browser] <工作树> "任务"
+#   codex-worker --resume <会话ID> [--deep] <工作树> "追加"
+# 参数名以 `codex exec --help` 为准，版本不同时改下面几行即可。
+set -euo pipefail
+
+MODEL="${CODEX_WORKER_MODEL:-}"          # 留空用 Codex 默认模型；想固定就填，例如 gpt-6.2-astra
+EFFORT="high"                            # 默认 high，--deep 时用 xhigh（省 Plus 额度）
+RESUME="" ; BROWSER=0
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --deep) EFFORT="xhigh"; shift ;;
+    --browser) BROWSER=1; shift ;;
+    --resume) RESUME="$2"; shift 2 ;;
+    *) break ;;
+  esac
+done
+[[ $# -eq 2 ]] || { sed -n '2,6p' "$0"; exit 2; }
+WT="$(cd "$1" && pwd)"; TASK="$2"
+
+TS="$(date +%Y%m%d-%H%M%S)"
+mkdir -p "$WT/.collab/runs" "$WT/.collab/reports"
+LOG="$WT/.collab/runs/$TS.jsonl"; REPORT="$WT/.collab/reports/$TS.md"
+
+ARGS=(-C "$WT" --json -o "$REPORT" -c "model_reasoning_effort=\"$EFFORT\"" -c 'approval_policy="never"')
+[[ -n "$MODEL" ]] && ARGS+=(-m "$MODEL")
+if [[ $BROWSER -eq 1 ]]; then
+  # 浏览器/调研任务需要联网
+  ARGS+=(-s workspace-write -c 'sandbox_workspace_write.network_access=true')
+  TASK="[browser] $TASK"
+else
+  ARGS+=(-s workspace-write)               # 不用 danger-full-access
+fi
+
+if [[ -n "$RESUME" ]]; then
+  codex exec "${ARGS[@]}" resume "$RESUME" "$TASK" > "$LOG" 2>&1 || true
+else
+  codex exec "${ARGS[@]}" "$TASK" > "$LOG" 2>&1 || true
+fi
+
+SID="$(jq -r 'select(.type=="thread.started") | .thread_id' "$LOG" 2>/dev/null | head -1)"
+echo "会话ID: ${SID:-（没解析到，看 $LOG）}"
+echo "回执:   $REPORT"
+echo "----"
+cat "$REPORT" 2>/dev/null || tail -20 "$LOG"

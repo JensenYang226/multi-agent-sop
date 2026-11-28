@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# agy-ask: 只读地问 Antigravity 里的 Gemini。AGY 额度几个人共享，只用于小而急、要看仓库的事。
+# 用法：agy-ask [--copy] <目录> "任务"     （--copy = 文案/交互顾问模式）
+# 额度用完时退出码为 3，主控会改走 gemini-relay。
+set -euo pipefail
+MODE="方案"; [[ "${1:-}" == "--copy" ]] && { MODE="文案"; shift; }
+[[ $# -eq 2 ]] || { sed -n '2,5p' "$0"; exit 2; }
+DIR="$(cd "$1" && pwd)"; TASK="$2"
+RULES="$(cat "$(dirname "$(readlink -f "$0")")/../GEMINI.md" 2>/dev/null || cat ~/.gemini/GEMINI.md 2>/dev/null || true)"
+MODEL="${AGY_MODEL:-}"   # 想省额度可以填 Flash 一类的小模型
+
+PROMPT="$RULES
+
+【$MODE】
+$TASK
+
+只读，不修改任何文件。"
+
+TS="$(date +%Y%m%d-%H%M%S)"; mkdir -p "$DIR/.collab/gemini"
+OUT="$DIR/.collab/gemini/$TS.md"
+
+# ===== 需要你改的一行 =====
+# 换成你机器上 Antigravity CLI 的非交互调用方式（agy --help 查看）：
+# 要求：在 $DIR 里运行、只读/不允许写文件、把 $PROMPT 当作问题、最终回答打到 stdout。
+AGY_RUN=(agy -p "$PROMPT")             # ← 示意写法，请按实际参数修改
+[[ -n "$MODEL" ]] && AGY_RUN+=(--model "$MODEL")
+# ==========================
+
+if ! (cd "$DIR" && "${AGY_RUN[@]}") > "$OUT" 2>&1; then
+  if grep -Eiq 'quota|limit|exhaust|429|额度' "$OUT"; then
+    echo "AGY 额度用完了（共享池），请改用 gemini-relay。"; exit 3
+  fi
+  echo "agy 调用失败，见 $OUT"; exit 1
+fi
+echo "结果: $OUT"; echo "----"; cat "$OUT"
