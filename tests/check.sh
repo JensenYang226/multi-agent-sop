@@ -32,8 +32,8 @@ case "$P" in
   P4)
     [[ -f .collab/probe/P4.txt ]] && pass "已生成 P4.txt：$(cat .collab/probe/P4.txt)" || fail "没有 P4.txt";;
   P5)
-    N="$(wc -l < .collab/probe/P1.txt 2>/dev/null || echo 0)"
-    [[ "$N" -ge 5 ]] && pass "P1.txt 有 $N 行（追加成功，上下文被保留）" || fail "P1.txt 只有 $N 行，追加没生效";;
+    N="$( { wc -l < .collab/probe/P1.txt; } 2>/dev/null )"; N="${N:-0}"
+    [[ "${N:-0}" -ge 5 ]] && pass "P1.txt 有 $N 行（追加成功，上下文被保留）" || fail "P1.txt 只有 $N 行，追加没生效";;
   P6)
     [[ -f .collab/probe/P6.txt ]] || fail "没有 P6.txt"
     grep -q "HTTP/" .collab/probe/P6.txt && pass "能联网：$(cat .collab/probe/P6.txt)" || pass "不能联网（符合可写模式默认无网络的预期）：$(head -c 120 .collab/probe/P6.txt)";;

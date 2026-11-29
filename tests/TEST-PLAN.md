@@ -46,6 +46,14 @@ tests/make-sandbox.sh <共享目录>/sb-A
 每个场景开始前：`S=$(tests/make-sandbox.sh <共享目录>/sb-<场景>)`，并记录 Claude 5 小时额度的当前读数。
 
 ### A. 全在 Linux：虚拟机里的 Codex + AGY 命令行
+**一键版**（推荐）：会真的调用 codex / agy，自动建沙盒、依次跑 P1、P5、P2、P3、P6（默认和 `--browser`）、P4，最后输出 PASS/FAIL 汇总表，并把体检和结果一起存进 `tests/results/`。
+```bash
+tests/run-cli.sh --sandbox <共享目录>/sb-A          # 加 --skip-long 可跳过 150 秒的 P4
+```
+**场景 C 的命令行部分也用同一条命令**，在 Mac 上运行即可（P1 会判断为 Mac 宿主机）。
+Agent Mesh 的场景 B、D 需要 Claude 调用 `mesh_*` 工具，shell 脚本代替不了，仍按下面的步骤让 Claude 执行。
+
+**手动版**（想逐条看过程时用）：
 在虚拟机里执行（也可以让 Claude 执行，那样顺便测 Claude 的调用方式）：
 ```bash
 codex-worker "$S" "$(cat tests/probes/P1-where-write.md)"       # 记下输出里的会话ID
