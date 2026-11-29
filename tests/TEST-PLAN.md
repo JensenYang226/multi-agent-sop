@@ -74,6 +74,9 @@ P4（等待耗时）：让 **Claude** 用后台方式运行 `codex-worker "$S" "
 预期：P1 判断为 Linux；P6 默认"不能联网"、`--browser` 后"能联网"。
 
 ### B. 只用 Agent Mesh
+**沙盒位置**：Agent Mesh 项目的工作区是外层文件夹（例如 `Agent协作-测试`），沙盒可以直接建在里面的子文件夹（例如 `sb-B`），不用清空外层、也不用改 Agent Mesh 配置。代价是：发给 Codex 的每条任务前要加一句"工作目录是 sb-B：先 `cd sb-B`，所有相对路径都相对于它"，`prompt_file` 用 `sb-B/.collab/tasks/...`，`check.sh` 传 `sb-B` 的路径。
+- 如果 Codex 因为外层文件夹不是 git 仓库而报错，把报错原文记下来，这是要写进结论的发现。
+
 前提（最小配置，测试够用）：在 Agent Mesh 面板建两个项目，工作区都填沙盒的 **Mac 路径**，并且**在这个目录里打开 Claude 会话**：
 - 项目 Key `sop-write`：Codex（读写，high）＋ Antigravity
 - 项目 Key `sop-review`：Codex（只读，high）
