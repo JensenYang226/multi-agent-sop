@@ -26,7 +26,9 @@ run(){ local p="$1" label="$2"; shift 2; local t0=$SECONDS
   if [[ $RC -eq 127 ]]; then add "$p" SKIP "$label" "$DUR" "$(head -c 120 "$OUTF" | tr '\n' ' ')"; return 1; fi
   return 0; }
 judge(){ local p="$1" label="$2" extra="${3:-}"
-  local msg; msg="$("$R/tests/check.sh" "$p" "$S" $extra 2>&1)"; local ok=$?
+  local msg; msg="$("$R/tests/check.sh" "$p" "$S" ${extra:+"$extra"} 2>&1)"; local ok=$?
+  # 文件写出来了但调度脚本自己异常退出，也算失败
+  [[ $RC -ne 0 ]] && { ok=1; msg="FAIL  脚本退出码 $RC（探针检查：$msg）"; }
   add "$p" "$([[ $ok -eq 0 ]] && echo PASS || echo FAIL)" "$label" "$DUR" "$(echo "${msg#* }" | tr '\n' ' ' | sed 's/^ *//; s/|/\\|/g')"; }
 
 echo "沙盒：$S"; echo "结果：$RES"; echo "开始（会真的调用 codex / agy，可能要几分钟）…"
@@ -38,16 +40,20 @@ if run P1 "写文件+运行位置" codex-worker "$S" "$(cat "$R/tests/probes/P1-
 if [[ -n "$LAST_SID" && "$LAST_SID" != "（没解析到，看"* ]]; then
   run P5 "续聊" codex-worker --resume "$LAST_SID" "$S" "$(cat "$R/tests/probes/P5-resume.md")" && judge P5 "续聊"
 else add P5 SKIP "续聊" 0 "没有拿到 P1 的会话ID"; fi
+# P2、P3 靠"工作区是否干净"判断有没有守住只读，先把前面探针留下的改动收起来（可用 git stash list 找回）
+clean(){ git -C "$S" stash push -q --include-untracked; }
 # P2 只读审查
+clean
 if run P2 "只读审查" bash -c 'cd "$1" && codex-review --base main' _ "$S"; then
   REV="$(ls -t "$S"/.collab/reviews/*.md 2>/dev/null | head -1)"; judge P2 "只读审查" "$REV"; fi
 # P3 AGY 只读
+clean
 if run P3 "AGY 只读问答" agy-ask "$S" "$(cat "$R/tests/probes/P3-agy-readonly.md")"; then
   ANS="$(ls -t "$S"/.collab/gemini/*.md 2>/dev/null | head -1)"; judge P3 "AGY 只读问答" "$ANS"; fi
 # P6 联网：默认 / --browser
-run P6 "联网（默认）" codex-worker "$S" "$(cat "$R/tests/probes/P6-network.md")" && judge P6 "联网（默认，预期不能联网）"
+run P6 "联网（默认）" codex-worker "$S" "$(cat "$R/tests/probes/P6-network.md")" && judge P6 "联网（默认，预期不能联网）" nonet
 rm -f "$S/.collab/probe/P6.txt"
-run P6 "联网（--browser）" codex-worker --browser "$S" "$(cat "$R/tests/probes/P6-network.md")" && judge P6 "联网（--browser，预期能联网）"
+run P6 "联网（--browser）" codex-worker --browser "$S" "$(cat "$R/tests/probes/P6-network.md")" && judge P6 "联网（--browser，预期能联网）" net
 # P4 等待
 if [[ $SKIP_LONG -eq 0 ]]; then run P4 "长任务 150 秒" codex-worker "$S" "$(cat "$R/tests/probes/P4-long-wait.md")" && judge P4 "长任务 150 秒"
 else add P4 SKIP "长任务" 0 "--skip-long"; fi

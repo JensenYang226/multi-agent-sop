@@ -36,13 +36,15 @@ else
   ARGS+=(-s workspace-write)               # 不用 danger-full-access
 fi
 
+# stdin 接 /dev/null：stdin 不是终端时 codex 会读它并拼进任务，调用方不关闭管道就会一直等
 if [[ -n "$RESUME" ]]; then
-  "$CODEX" exec "${ARGS[@]}" resume "$RESUME" "$TASK" > "$LOG" 2>&1 || true
+  "$CODEX" exec "${ARGS[@]}" resume "$RESUME" "$TASK" < /dev/null > "$LOG" 2>&1 || true
 else
-  "$CODEX" exec "${ARGS[@]}" "$TASK" > "$LOG" 2>&1 || true
+  "$CODEX" exec "${ARGS[@]}" "$TASK" < /dev/null > "$LOG" 2>&1 || true
 fi
 
-SID="$(jq -r 'select(.type=="thread.started") | .thread_id' "$LOG" 2>/dev/null | head -1)"
+# 日志里混有非 JSON 行（如 "Reading additional input from stdin..."），逐行解析、跳过解析不了的
+SID="$(jq -Rr 'fromjson? | select(.type=="thread.started") | .thread_id' "$LOG" 2>/dev/null | head -1 || true)"
 echo "会话ID: ${SID:-（没解析到，看 $LOG）}"
 echo "回执:   $REPORT"
 echo "----"

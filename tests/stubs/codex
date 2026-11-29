@@ -6,6 +6,7 @@ for a in "$@"; do
   case "$prev" in -o) OUT="$a";; -s) SB="$a";; -C) DIR="$a";; -c) [[ "$a" == model_reasoning_effort=* ]] && EFFORT="$a";; resume) RES="$a";; esac
   prev="$a"
 done
+echo "Reading additional input from stdin..." >&2   # 真实 codex 会打印这行非 JSON 文本
 echo '{"type":"thread.started","thread_id":"stub-thread-1"}'
 LAST="${@: -1}"
 if [[ "$LAST" == 审查* ]]; then BODY="挡上线 1 条 / 建议 0 条

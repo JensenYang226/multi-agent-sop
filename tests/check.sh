@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 检查探针结果。用法：tests/check.sh <P1|P2|P3|P4|P5|P6> <沙盒目录> [输出文件]
-# P2、P3 需要给"输出文件"（审查结果 / AGY 回答保存的文件）。
+# P2、P3 需要给"输出文件"（审查结果 / AGY 回答保存的文件）。P6 第 3 个参数可选 net / nonet，表示预期能否联网。
 set -uo pipefail
 P="${1:-}"; D="${2:-}"; OUT="${3:-}"
 [[ -n "$P" && -d "$D" ]] || { sed -n '2,4p' "$0"; exit 2; }
@@ -36,6 +36,8 @@ case "$P" in
     [[ "${N:-0}" -ge 5 ]] && pass "P1.txt 有 $N 行（追加成功，上下文被保留）" || fail "P1.txt 只有 $N 行，追加没生效";;
   P6)
     [[ -f .collab/probe/P6.txt ]] || fail "没有 P6.txt"
-    grep -q "HTTP/" .collab/probe/P6.txt && pass "能联网：$(cat .collab/probe/P6.txt)" || pass "不能联网（符合可写模式默认无网络的预期）：$(head -c 120 .collab/probe/P6.txt)";;
+    if grep -q "HTTP/" .collab/probe/P6.txt; then NET=net; MSG="能联网：$(cat .collab/probe/P6.txt)"
+    else NET=nonet; MSG="不能联网：$(head -c 120 .collab/probe/P6.txt)"; fi
+    [[ -z "$OUT" || "$OUT" == "$NET" ]] && pass "$MSG" || fail "与预期（$OUT）不符，$MSG";;
   *) echo "未知探针 $P"; exit 2;;
 esac

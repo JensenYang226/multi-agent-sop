@@ -28,7 +28,7 @@ PROMPT="审查：第 $ROUND 轮。运行 git diff $BASE...HEAD 查看改动，�
 
 ARGS=(-s read-only --json -o "$OUT" -c "model_reasoning_effort=\"$EFFORT\"" -c 'approval_policy="never"')
 [[ -n "$MODEL" ]] && ARGS+=(-m "$MODEL")
-"$CODEX" exec "${ARGS[@]}" "$PROMPT" > ".collab/reviews/round$ROUND-$TS.jsonl" 2>&1 || true
+"$CODEX" exec "${ARGS[@]}" "$PROMPT" < /dev/null > ".collab/reviews/round$ROUND-$TS.jsonl" 2>&1 || true
 
 echo "推理深度: $EFFORT ｜ 结果: $OUT"; echo "----"; cat "$OUT"
 if [[ "$ROUND" -ge 2 ]] && grep -Eq '挡上线 [1-9]' "$OUT"; then
