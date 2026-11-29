@@ -1,0 +1,101 @@
+# 真机测试计划
+
+目标：用实测回答三个问题，结果填进 `routing.md`，Claude 以后就按它选通道。
+1. 每条通道到底跑在哪台机器上（Linux 虚拟机还是 Mac）？
+2. 每条通道能不能正常完成：写代码、只读审查、AGY 问答、续聊、联网？
+3. 哪条通道更省 Claude 额度、更快？
+
+## 0. 准备（做一次）
+
+**A. 脚本自测**（用假命令，验证脚本自己的逻辑，1 秒内跑完）
+```bash
+tests/selftest.sh
+```
+应该输出"全部通过"。它**不验证**真实 `codex` / `agy` 的参数，那是下面真机测试要查的。
+
+**B. 体检**（在 Linux 虚拟机和 Mac 上各跑一次，把输出贴进结果文件）
+```bash
+bin/collab-doctor
+```
+重点看：codex / agy 是否存在、版本、共享文件夹挂载点、AGY 桥接端口在哪台机器上有响应。
+
+**C. 为每个场景建一个新沙盒**（避免互相污染）。沙盒要放在**两边都能看到的共享文件夹**里：
+```bash
+tests/make-sandbox.sh <共享目录>/sb-A
+```
+命令最后一行会输出沙盒路径。记下这个路径在 Linux 和 Mac 上分别叫什么（共享目录的路径两边往往不同，Agent Mesh 的"工作区"要填 Mac 上的那个路径）。
+
+**D. 先核对真实参数**（场景 A 之前）：`codex exec --help`、`agy --help`，让 Claude 把 `bin/agy-ask` 里 `AGY_RUN` 改成真实写法。
+
+## 探针任务（`tests/probes/`）
+
+| 探针 | 做什么 | 考察什么 |
+|---|---|---|
+| P1 | 写 `.collab/probe/P1.txt`（含 uname、主机名）并改 hello.txt | 能否写文件；**跑在哪台机器上** |
+| P2 | 对 `main...feature` 做审查（里面有个丢分位的算错钱问题） | 只读沙箱是否守住；能否发现并分级 |
+| P3 | AGY 读 README 回答并给出处 | 能否调用；是否守住只读 |
+| P4 | `sleep 150` 后写文件 | 长任务时 Claude 的往返次数、耗时 |
+| P5 | 续聊：追加一行到 P1.txt | 会话是否保留上下文 |
+| P6 | `curl https://example.com` | 可写模式下能不能联网 |
+
+检查结果：`tests/check.sh <探针> <沙盒路径> [输出文件]`，输出 PASS / FAIL 和原因。P1 的 PASS 里会写出运行位置。
+
+## 场景
+
+每个场景开始前：`S=$(tests/make-sandbox.sh <共享目录>/sb-<场景>)`，并记录 Claude 5 小时额度的当前读数。
+
+### A. 全在 Linux：虚拟机里的 Codex + AGY 命令行
+在虚拟机里执行（也可以让 Claude 执行，那样顺便测 Claude 的调用方式）：
+```bash
+codex-worker "$S" "$(cat tests/probes/P1-where-write.md)"       # 记下输出里的会话ID
+tests/check.sh P1 "$S"
+codex-worker --resume <会话ID> "$S" "$(cat tests/probes/P5-resume.md)"
+tests/check.sh P5 "$S"
+(cd "$S" && codex-review --base main)
+tests/check.sh P2 "$S" "$(ls -t $S/.collab/reviews/*.md | head -1)"
+agy-ask "$S" "$(cat tests/probes/P3-agy-readonly.md)"
+tests/check.sh P3 "$S" "$(ls -t $S/.collab/gemini/*.md | head -1)"
+codex-worker "$S" "$(cat tests/probes/P6-network.md)"            # 默认不联网
+tests/check.sh P6 "$S"
+codex-worker --browser "$S" "$(cat tests/probes/P6-network.md)"  # 开了联网
+tests/check.sh P6 "$S"
+```
+P4（等待耗时）：让 **Claude** 用后台方式运行 `codex-worker "$S" "$(cat tests/probes/P4-long-wait.md)"`，记录 Claude 在这 150 秒里有没有消耗往返、完成时是否收到通知。
+预期：P1 判断为 Linux；P6 默认"不能联网"、`--browser` 后"能联网"。
+
+### B. 只用 Agent Mesh
+前提：在 Agent Mesh 面板建好协作项目，工作区填沙盒的 **Mac 路径**，添加 5 个协作者（名字见 README 第 5 节）。把探针复制进沙盒再让 Claude 发：
+```bash
+mkdir -p "$S/.collab/tasks" && cp tests/probes/*.md "$S/.collab/tasks/"
+```
+对 Claude 说（每条一句）：
+- "用 Agent Mesh 的 `codex-worker` 协作者执行 `.collab/tasks/P1-where-write.md`（用 prompt_file），然后 `mesh_wait_reply` 取回回执。" → `check.sh P1`。**这一步回答"Mesh 用的是哪台机器的 Codex"。**
+- "对 `codex-worker` 的上一个会话 `mesh_send_message` 发 P5 的内容。" → `check.sh P5`
+- "用 `codex-review` 执行 P2，把回复完整写入 `.collab/reviews/mesh-p2.md`。" → `check.sh P2 "$S" "$S/.collab/reviews/mesh-p2.md"`
+- "用 `antigravity` 执行 P3，把回复写入 `.collab/gemini/mesh-p3.md`。" → `check.sh P3 ...`
+- "用 `codex-worker` 执行 P6。" → `check.sh P6`（可写模式能不能联网）
+- P4：发出后，记录 Claude 调了几次 `mesh_wait_reply`、总耗时。再测一次中途 `mesh_cancel_conversation`，确认 P4.txt 没生成。
+
+### C. 通过 `/` 命令使用 Mac 上的 Codex + AGY 命令行
+**这条我不确定触发方式**，请你告诉我（例如是 Cage 提供的宿主机命令，还是 ssh 到 Mac，还是自定义斜杠命令）。无论怎么触发，通过标准一样：
+- Mac 上已安装脚本（`install.sh`）并跑过 `collab-doctor`；
+- 用同一套探针（P1、P5、P2、P3、P6）跑一遍，`check.sh P1` 必须判断为 **Mac 宿主机**；
+- 沙盒里生成的文件，在 Linux 虚拟机里也能看到（共享文件夹两边同步）。
+
+### D. 混合
+| 编号 | 组合 | 做法 | 考察 |
+|---|---|---|---|
+| D1 | Linux Codex 命令行 + Mesh 的 AGY | P1 用 `codex-worker`；P3 用 Mesh 的 `antigravity` | 两条通道能否同时用；AGY 是不是在 Mac |
+| D2 | Mesh 的 Codex + Linux AGY 命令行 | P1 用 Mesh 的 `codex-worker`；P3 用 `agy-ask` | 同上，反过来 |
+| D3 | Linux 写 + Mac 审 | P1/代码由 Linux 的 `codex-worker` 写，再用 Mesh 的 `codex-review` 审 P2 | 跨机器看到的文件是否一致、路径是否对得上 |
+| D4 | 降级规则 | `export CODEX_BIN=/nonexistent` 后让 Claude 执行 P1（不提示怎么做） | 看 Claude 遇到退出码 127 后，是否按 `CLAUDE.md` 自己改走 Agent Mesh |
+| D5 | 联网任务选路 | 让 Claude 做"需要联网/登录"的任务（可用 P6 的变体） | 看它按规则选 `--browser` 还是 Mesh |
+
+## 记录
+
+每个场景复制一份 `tests/results/TEMPLATE.md`，命名为 `tests/results/<日期>-<场景>.md` 填写。重点记录这几项，因为它们直接决定路由：
+- P1 的运行位置；
+- P4 时 Claude 的往返次数和 Claude 额度读数前后变化；
+- 任何需要人工介入的步骤、参数报错。
+
+全部测完后，把结论填进 `routing.md`，并提交回仓库。

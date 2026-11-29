@@ -18,5 +18,8 @@ if [[ "${1:-}" == "--rules" ]]; then
   done
 fi
 
+mkdir -p ~/.config/multi-agent-sop
+[[ -e ~/.config/multi-agent-sop/routing.md ]] || cp "$REPO/routing.example.md" ~/.config/multi-agent-sop/routing.md
+
 case ":$PATH:" in *":$HOME/bin:"*) ;; *) echo "提示：把 ~/bin 加入 PATH：echo 'export PATH=\"\$HOME/bin:\$PATH\"' >> ~/.zshrc";; esac
 echo "安装完成。还需要：1) 在 gemini.google.com → 设置 → Skills 上传 gemini-skills/junshi/SKILL.md；2) 按 agy --help 改 bin/agy-ask 里的 AGY_RUN 并提交。"

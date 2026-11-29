@@ -54,6 +54,9 @@
 | `bin/codex-review` | PR 审查：分两级，按改动的文件决定推理深度 |
 | `bin/agy-ask` | 只读调用 AGY 里的 Gemini（**需要按 agy CLI 的实际参数改一行**） |
 | `bin/gemini-relay` | 打包 brief（开头带 `/junshi`）→ 复制到剪贴板 → 打开 Gemini；回复从剪贴板写回文件（macOS） |
+| `routing.example.md` | 通道路由表模板：测试后填写，Claude 按它选通道（安装时复制到 `~/.config/multi-agent-sop/routing.md`） |
+| `bin/collab-doctor` | 体检：codex/agy 在不在、在哪台机器、登录状态、Agent Mesh 桥接端口 |
+| `tests/` | 自测脚本（`selftest.sh`）、探针任务、检查脚本和真机测试计划（`TEST-PLAN.md`） |
 | `install.sh` | 一键安装（全部用软链接，`git pull` 后自动更新） |
 
 ## 4. 安装与调用

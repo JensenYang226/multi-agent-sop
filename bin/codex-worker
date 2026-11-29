@@ -5,6 +5,8 @@
 #   codex-worker --resume <会话ID> [--deep] <工作树> "追加"
 # 参数名以 `codex exec --help` 为准，版本不同时改下面几行即可。
 set -euo pipefail
+CODEX="${CODEX_BIN:-codex}"
+command -v "$CODEX" >/dev/null 2>&1 || { echo "找不到 Codex 命令：$CODEX（可用环境变量 CODEX_BIN 指定路径）。按规则改走 Agent Mesh 或让用户处理。" >&2; exit 127; }
 
 MODEL="${CODEX_WORKER_MODEL:-}"          # 留空用 Codex 默认模型；想固定就填，例如 gpt-6.2-astra
 EFFORT="high"                            # 默认 high，--deep 时用 xhigh（省 Plus 额度）
@@ -35,9 +37,9 @@ else
 fi
 
 if [[ -n "$RESUME" ]]; then
-  codex exec "${ARGS[@]}" resume "$RESUME" "$TASK" > "$LOG" 2>&1 || true
+  "$CODEX" exec "${ARGS[@]}" resume "$RESUME" "$TASK" > "$LOG" 2>&1 || true
 else
-  codex exec "${ARGS[@]}" "$TASK" > "$LOG" 2>&1 || true
+  "$CODEX" exec "${ARGS[@]}" "$TASK" > "$LOG" 2>&1 || true
 fi
 
 SID="$(jq -r 'select(.type=="thread.started") | .thread_id' "$LOG" 2>/dev/null | head -1)"

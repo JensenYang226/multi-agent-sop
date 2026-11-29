@@ -11,6 +11,7 @@
 - 不另开子 Agent 去搜索或调研，这类事交给 Codex 或 Gemini Deep Research。
 
 ## 调度通道
+- 派活前先读 `.collab/routing.md`；没有就读 `~/.config/multi-agent-sop/routing.md`；都没有按下面的默认规则。路由表里写明的通道优先于默认规则。
 - 默认用 `bin/` 里的脚本（`codex-worker`、`codex-review`、`agy-ask`），放后台跑，跑完会收到通知，等待期间不消耗额度。
 - 能看到 Agent Mesh 的 `mesh_*` 工具时，只在这几种情况用它：需要宿主机上已登录浏览器的网页任务；脚本调不通（命令找不到、参数报错、没登录）；他要求在面板里看进度。用法：
   - 任务写进 `.collab/tasks/<编号>.md`，用 `mesh_create_conversation`（`prompt_file` 指向这个文件，`target` 选协作者）。

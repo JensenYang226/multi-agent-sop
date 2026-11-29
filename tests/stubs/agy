@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+echo "$*" >> "${STUB_LOG:-/dev/null}"
+echo "这是一个小店结算项目（依据 README.md:3、billing.py:2）。"

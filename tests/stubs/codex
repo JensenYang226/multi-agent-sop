@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# 假 codex：只用来自测脚本逻辑，不代表真实 codex 的行为。
+echo "$*" >> "${STUB_LOG:-/dev/null}"
+OUT=""; EFFORT=""; SB=""; RES=""; prev=""; DIR="."
+for a in "$@"; do
+  case "$prev" in -o) OUT="$a";; -s) SB="$a";; -C) DIR="$a";; -c) [[ "$a" == model_reasoning_effort=* ]] && EFFORT="$a";; resume) RES="$a";; esac
+  prev="$a"
+done
+echo '{"type":"thread.started","thread_id":"stub-thread-1"}'
+LAST="${@: -1}"
+if [[ "$LAST" == 审查* ]]; then BODY="挡上线 1 条 / 建议 0 条
+1. billing.py:5 丢掉分位"; else BODY="stub 回执 effort=$EFFORT sandbox=$SB resume=${RES:-no}"; fi
+[[ -n "$OUT" ]] && { mkdir -p "$(dirname "$OUT")"; echo "$BODY" > "$OUT"; }
