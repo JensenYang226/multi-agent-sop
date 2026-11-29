@@ -34,6 +34,8 @@ if [[ -n "$NEED" ]]; then
   EXTRA="$HOME/.local/bin $HOME/.gemini/antigravity/bin $HOME/.codex/bin $HOME/.npm-global/bin $HOME/.cargo/bin /usr/local/bin /opt/*/bin /opt/*/resources/bin /snap/bin"
   # Mac 桌面客户端自带的命令：直接查固定位置，不依赖下面限时 8 秒的全盘扫描
   EXTRA="$EXTRA /Applications/ChatGPT.app/Contents/Resources/codex-cli/bin /Applications/Gemini.app/Contents/Helpers"
+  # AGY 命令行常见的安装位置（官方安装脚本、Gemini.app 自带、IDE 自带的 agentapi），同样直接查，不靠限时扫描
+  EXTRA="$EXTRA $HOME/.local/share/magpie-agy-cli $HOME/.gemini/antigravity-ide/bin"
   FOUND=0
   for n in $NEED; do
     R="$(
