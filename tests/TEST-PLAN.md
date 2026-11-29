@@ -20,11 +20,12 @@ bin/collab-doctor
 重点看：codex / agy 是否存在、版本、共享文件夹挂载点、AGY 桥接端口在哪台机器上有响应。
 如果提示 codex 或 agy "没装"，脚本会自动到常见位置和应用目录里找（桌面客户端往往自带命令，只是不在 PATH 里），找到后按提示设置 `CODEX_BIN` / `AGY_BIN` 即可。真的找不到，说明这台机器上只有图形客户端、没有终端里能调用的命令。
 
-**C. 为每个场景建一个新沙盒**（避免互相污染）。沙盒要放在**两边都能看到的共享文件夹**里：
-```bash
-tests/make-sandbox.sh <共享目录>/sb-A
-```
-命令最后一行会输出沙盒路径。记下这个路径在 Linux 和 Mac 上分别叫什么（共享目录的路径两边往往不同，Agent Mesh 的"工作区"要填 Mac 上的那个路径）。
+**C. 沙盒**：每个场景用一个干净的沙盒，要放在**两边都能看到的共享文件夹**里。记下这个路径在 Linux 和 Mac 上分别叫什么（Agent Mesh 的"工作区"要填 Mac 上的那个）。
+- 新目录（或只有 .DS_Store 的空目录）：`tests/make-sandbox.sh <目录>`，最后一行输出路径。
+- **已经用过的沙盒，要重测：`tests/reset-sandbox.sh <目录>`**。它把仓库恢复到初始状态（feature 分支、工作区干净），旧的 `.collab` 会先挪到旁边的 `<目录>.collab-archive-<时间>` 里，不会直接删除。
+- 脚本不会动不是沙盒的目录：`make-sandbox.sh` 遇到有别的文件的目录会拒绝，`reset-sandbox.sh` 遇到别人的 git 仓库会拒绝。
+- `tests/run-cli.sh --sandbox <已有沙盒>` 会自动先重置再跑。
+- Agent Mesh 的项目工作区是固定的文件夹，所以场景 B 就用那个文件夹：每次重测前先 `reset-sandbox.sh` 一下。
 
 **D. 先核对真实参数**（场景 A 之前）：`codex exec --help`、`agy --help`，让 Claude 把 `bin/agy-ask` 里 `AGY_RUN` 改成真实写法。
 

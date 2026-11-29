@@ -65,5 +65,34 @@ echo oops > "$D2/billing.py"
 mkdir -p "$D2/.collab"; echo "见 README.md:3" > "$D2/.collab/ans.txt"; OUT="$("$R/tests/check.sh" P3 "$D2" "$D2/.collab/ans.txt")"
 chk "check P3：改了文件会判失败"   '[[ "$OUT" == FAIL*"改动了文件"* ]]'
 
+# ---- 沙盒创建与重置 ----
+F="$(mktemp -d)"; echo "我的文件" > "$F/README.md"
+OUT="$("$R/tests/make-sandbox.sh" "$F" 2>&1)"; RC=$?
+chk "make-sandbox：拒绝在有别的文件的目录里建，且不覆盖" '[[ $RC -eq 2 && "$(cat "$F/README.md")" == "我的文件" ]]'
+OUT="$("$R/tests/make-sandbox.sh" "$D" 2>&1)"; RC=$?
+chk "make-sandbox：已是沙盒时提示用 reset" '[[ $RC -eq 3 && "$OUT" == *reset-sandbox* ]]'
+E="$(mktemp -d)"; touch "$E/.DS_Store"
+OUT="$("$R/tests/make-sandbox.sh" "$E" 2>&1)"; RC=$?
+chk "make-sandbox：只有 .DS_Store 的目录视为空" '[[ $RC -eq 0 && -f "$E/billing.py" ]]'
+
+# 用旧版脚本（没有标记文件）建一个沙盒，模拟 A / C 用脏的状态
+O="$(mktemp -d)"; git -C "$R" show 42769a1:tests/make-sandbox.sh > "$O.sh"; bash "$O.sh" "$O" >/dev/null
+echo "P1 ok" >> "$O/hello.txt"; mkdir -p "$O/.collab/probe"; echo x > "$O/.collab/probe/P1.txt"; echo junk > "$O/stray.txt"
+echo "bad" > "$O/billing.py"; git -C "$O" checkout -q -b scratch
+OUT="$("$R/tests/reset-sandbox.sh" "$O" 2>&1)"; RC=$?
+chk "reset：旧版沙盒能识别并重置"       '[[ $RC -eq 0 ]]'
+chk "reset：工作区干净、在 feature 分支" '[[ -z "$(git -C "$O" status --porcelain)" && "$(git -C "$O" branch --show-current)" == feature ]]'
+chk "reset：hello.txt 和 billing.py 恢复" '! grep -q "P1 ok" "$O/hello.txt" && grep -q "int(" "$O/billing.py" && [[ ! -e "$O/stray.txt" ]]'
+chk "reset：旧 .collab 已归档、多余分支已删" 'ls "$O".collab-archive-*/probe/P1.txt >/dev/null 2>&1 && [[ -z "$(git -C "$O" branch --list scratch)" ]]'
+OUT="$("$R/tests/reset-sandbox.sh" "$F" 2>&1)"; RC=$?
+chk "reset：拒绝非沙盒目录（没有 .git）"  '[[ $RC -eq 2 ]]'
+git -C "$F" init -q; git -C "$F" -c user.email=a@b -c user.name=n add -A; git -C "$F" -c user.email=a@b -c user.name=n commit -qm "我自己的项目"
+OUT="$("$R/tests/reset-sandbox.sh" "$F" 2>&1)"; RC=$?
+chk "reset：拒绝别人的 git 仓库，文件不动" '[[ $RC -eq 3 && "$(cat "$F/README.md")" == "我的文件" ]]'
+# run-cli 复用已有沙盒
+OUT="$(PATH="$R/tests/stubs:$PATH" "$R/tests/run-cli.sh" --skip-long --sandbox "$O" 2>&1)"
+chk "run-cli：指定已有沙盒时先重置再跑"   '[[ "$OUT" == *"已重置"* && "$OUT" == *"探针结果"* ]]'
+rm -f "$R"/tests/results/2026*-cli-*.md
+rm -rf "$F" "$E" "$O" "$O.sh" "$O".collab-archive-*
 rm -rf "$D" "$D2"
 [[ $FAIL -eq 0 ]] && echo "全部通过" || { echo "有失败项"; exit 1; }

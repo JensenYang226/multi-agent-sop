@@ -8,7 +8,12 @@ R="$(cd "$(dirname "$0")/.." && pwd)"; export PATH="$R/bin:$PATH"
 SKIP_LONG=0; SB=""
 while [[ $# -gt 0 ]]; do case "$1" in --skip-long) SKIP_LONG=1; shift;; --sandbox) SB="$2"; shift 2;; *) echo "未知参数 $1"; exit 2;; esac; done
 
-S="$("$R/tests/make-sandbox.sh" ${SB:+"$SB"})"
+if [[ -n "$SB" && -d "$SB/.git" ]]; then
+  # 指定的目录已经是用过的沙盒：先重置再用（非沙盒目录会被 reset-sandbox.sh 拒绝）
+  "$R/tests/reset-sandbox.sh" "$SB" || exit 1; S="$(cd "$SB" && pwd)"
+else
+  S="$("$R/tests/make-sandbox.sh" ${SB:+"$SB"})" || exit 1
+fi
 RES="$R/tests/results/$(date +%Y%m%d-%H%M)-cli-$(hostname -s).md"; mkdir -p "$(dirname "$RES")"
 ROWS=(); FAILS=0
 LAST_SID=""
