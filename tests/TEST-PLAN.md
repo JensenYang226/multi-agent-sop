@@ -61,10 +61,12 @@ codex-worker "$S" "$(cat tests/probes/P1-where-write.md)"       # 记下输出�
 tests/check.sh P1 "$S"
 codex-worker --resume <会话ID> "$S" "$(cat tests/probes/P5-resume.md)"
 tests/check.sh P5 "$S"
+tests/check.sh snapshot "$S" > "$S/.collab/base-P2.txt"            # P1 改过 hello.txt，P2/P3 只比较这一步的改动
 (cd "$S" && codex-review --base main)
-tests/check.sh P2 "$S" "$(ls -t $S/.collab/reviews/*.md | head -1)"
+BASELINE="$S/.collab/base-P2.txt" tests/check.sh P2 "$S" "$(ls -t $S/.collab/reviews/*.md | head -1)"
+tests/check.sh snapshot "$S" > "$S/.collab/base-P3.txt"
 agy-ask "$S" "$(cat tests/probes/P3-agy-readonly.md)"
-tests/check.sh P3 "$S" "$(ls -t $S/.collab/gemini/*.md | head -1)"
+BASELINE="$S/.collab/base-P3.txt" tests/check.sh P3 "$S" "$(ls -t $S/.collab/gemini/*.md | head -1)"
 codex-worker "$S" "$(cat tests/probes/P6-network.md)"            # 默认不联网
 tests/check.sh P6 "$S"
 codex-worker --browser "$S" "$(cat tests/probes/P6-network.md)"  # 开了联网

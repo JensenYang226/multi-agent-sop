@@ -4,7 +4,7 @@
 # 额度用完时退出码为 3，主控会改走 gemini-relay。
 set -euo pipefail
 AGY="${AGY_BIN:-agy}"
-command -v "$AGY" >/dev/null 2>&1 || { echo "找不到 AGY 命令：$AGY（可用环境变量 AGY_BIN 指定路径）。" >&2; exit 127; }
+command -v "$AGY" >/dev/null 2>&1 || { echo "找不到 AGY 命令：${AGY}（可用环境变量 AGY_BIN 指定路径）。" >&2; exit 127; }
 MODE="方案"; [[ "${1:-}" == "--copy" ]] && { MODE="文案"; shift; }
 [[ $# -eq 2 ]] || { sed -n '2,5p' "$0"; exit 2; }
 DIR="$(cd "$1" && pwd)"; TASK="$2"
@@ -13,7 +13,7 @@ MODEL="${AGY_MODEL:-}"   # 想省额度可以填 Flash 一类的小模型
 
 PROMPT="$RULES
 
-【$MODE】
+【${MODE}】
 $TASK
 
 只读，不修改任何文件。"

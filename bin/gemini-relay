@@ -17,7 +17,7 @@ case "$cmd" in
     mkdir -p "$DIR/.collab/relay"
     F="$DIR/.collab/relay/brief-$(date +%Y%m%d-%H%M%S).md"
     {
-      echo "/junshi"; echo; echo "【$TYPE】"; echo; echo "$TASK"
+      echo "/junshi"; echo; echo "【${TYPE}】"; echo; echo "$TASK"
       if [[ -f "$DIR/.collab/context.md" ]]; then echo; echo "## 背景"; cat "$DIR/.collab/context.md"; fi
     } > "$F"
     echo "$TYPE" > "$DIR/.collab/relay/last-type"
@@ -32,7 +32,7 @@ case "$cmd" in
     TYPE="$(cat "$DIR/.collab/relay/last-type" 2>/dev/null || echo 方案)"
     case "$TYPE" in 方案) OUT="plan-gemini.md" ;; 文案) OUT="copy-gemini.md" ;; *) OUT="research-gemini.md" ;; esac
     pbpaste > "$DIR/.collab/$OUT"
-    echo "已保存：$DIR/.collab/$OUT（$(wc -l < "$DIR/.collab/$OUT") 行）"
+    echo "已保存：$DIR/.collab/${OUT}（$(wc -l < "$DIR/.collab/$OUT") 行）"
     ;;
   *) sed -n '2,7p' "$0"; exit 2 ;;
 esac

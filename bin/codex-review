@@ -4,7 +4,7 @@
 # 碰到敏感文件自动用 xhigh，否则 high。
 set -euo pipefail
 CODEX="${CODEX_BIN:-codex}"
-command -v "$CODEX" >/dev/null 2>&1 || { echo "找不到 Codex 命令：$CODEX（可用环境变量 CODEX_BIN 指定路径）。按规则改走 Agent Mesh 或让用户处理。" >&2; exit 127; }
+command -v "$CODEX" >/dev/null 2>&1 || { echo "找不到 Codex 命令：${CODEX}（可用环境变量 CODEX_BIN 指定路径）。按规则改走 Agent Mesh 或让用户处理。" >&2; exit 127; }
 ROUND=1; BASE="origin/main"
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -24,7 +24,7 @@ OUT=".collab/reviews/round$ROUND-$TS.md"
 PREV="$(ls -t .collab/reviews/round$((ROUND-1))-*.md 2>/dev/null | head -1 || true)"
 
 PROMPT="审查：第 $ROUND 轮。运行 git diff $BASE...HEAD 查看改动，按 AGENTS.md 里的审查规则分两级输出。"
-[[ -n "$PREV" ]] && PROMPT+=" 上一轮结果在 $PREV，本轮只核对其中的挡上线是否修好，以及新 diff 引入的问题。"
+[[ -n "$PREV" ]] && PROMPT+=" 上一轮结果在 ${PREV}，本轮只核对其中的挡上线是否修好，以及新 diff 引入的问题。"
 
 ARGS=(-s read-only --json -o "$OUT" -c "model_reasoning_effort=\"$EFFORT\"" -c 'approval_policy="never"')
 [[ -n "$MODEL" ]] && ARGS+=(-m "$MODEL")

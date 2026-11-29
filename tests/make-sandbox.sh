@@ -2,6 +2,7 @@
 # 生成测试用的小仓库：main 上有正常代码，feature 分支引入一个"算错钱"的问题 + 一个小问题。
 # 用法：tests/make-sandbox.sh [目录]    （不给目录就建在 $TMPDIR 下）；最后一行输出路径。
 set -euo pipefail
+R="$(cd "$(dirname "$0")/.." && pwd)"
 D="${1:-$(mktemp -d "${TMPDIR:-/tmp}/collab-sandbox.XXXXXX")}"
 . "$(dirname "$0")/sandbox-lib.sh"
 if [[ -d "$D" && -n "$(foreign_entries "$D")" ]]; then
@@ -29,6 +30,7 @@ def total(items):
     return round(sum(i["price"] * i["qty"] for i in items), 2)
 R
 printf '.collab/\n' > .gitignore
+cp "$R/CODEX.md" AGENTS.md   # 沙盒自带审查和回执规则，不用去别的沙盒里找
 git add -A && git commit -q -m "init"
 git checkout -q -b feature
 cat > billing.py <<'R'
@@ -40,4 +42,4 @@ def total(items):
     return int(sum(i["price"] * i["qty"] for i in items))
 R
 git commit -qam "简化合计计算"
-echo "$D"
+pwd   # 输出绝对路径

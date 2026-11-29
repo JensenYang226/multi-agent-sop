@@ -5,6 +5,7 @@ set -uo pipefail
 R="$(cd "$(dirname "$0")/.." && pwd)"
 export PATH="$R/tests/stubs:$R/bin:$PATH"
 export STUB_LOG="$(mktemp)"
+unset CODEX_BIN AGY_BIN   # 否则会绕过假命令，调到真的 codex / agy
 FAIL=0
 ok(){ echo "ok    $1"; }
 ng(){ echo "FAIL  $1"; FAIL=1; }
@@ -90,9 +91,41 @@ git -C "$F" init -q; git -C "$F" -c user.email=a@b -c user.name=n add -A; git -C
 OUT="$("$R/tests/reset-sandbox.sh" "$F" 2>&1)"; RC=$?
 chk "reset：拒绝别人的 git 仓库，文件不动" '[[ $RC -eq 3 && "$(cat "$F/README.md")" == "我的文件" ]]'
 # run-cli 复用已有沙盒
-OUT="$(PATH="$R/tests/stubs:$PATH" "$R/tests/run-cli.sh" --skip-long --sandbox "$O" 2>&1)"
+RESULTS="$(mktemp -d)"   # 结果写到临时目录，不碰 tests/results 里你自己的记录
+OUT="$(RESULTS_DIR="$RESULTS" "$R/tests/run-cli.sh" --skip-long --sandbox "$O" 2>&1)"
 chk "run-cli：指定已有沙盒时先重置再跑"   '[[ "$OUT" == *"已重置"* && "$OUT" == *"探针结果"* ]]'
-rm -f "$R"/tests/results/2026*-cli-*.md
-rm -rf "$F" "$E" "$O" "$O.sh" "$O".collab-archive-*
-rm -rf "$D" "$D2"
+chk "run-cli：RESULTS_DIR 指定结果目录"   '[[ -n "$(ls "$RESULTS"/*-cli-*.md 2>/dev/null)" ]]'
+rm -rf "$F" "$E" "$O" "$O.sh" "$O".collab-archive-* "$RESULTS"
+
+# 回归：macOS 自带的 bash 3.2 会把紧跟在 $变量 后的中文标点当成变量名
+chk "脚本里没有紧跟中文字符的裸 \$变量" 'LC_ALL=C perl -ne '\''if (/\$[A-Za-z_]\w*[\x80-\xff]/) { print STDERR "$ARGV: $_"; $bad=1 } END { exit($bad?1:0) }'\'' "$R"/bin/* "$R"/install.sh "$R"/tests/*.sh'
+
+D3="$("$R/tests/make-sandbox.sh")"
+chk "沙盒：自带 AGENTS.md 且已提交"   '[[ -f "$D3/AGENTS.md" ]] && git -C "$D3" cat-file -e main:AGENTS.md'
+G="$(mktemp -d)"; echo "我的文件" > "$G/notes.md"
+OUT="$("$R/tests/run-cli.sh" --skip-long --sandbox "$G" 2>&1)"; RC=$?
+chk "run-cli：建沙盒失败就停下"      '[[ $RC -eq 1 && "$OUT" == *"目录不是空的"* && "$OUT" != *"探针结果"* ]]'
+
+# 快照：前面探针留下的改动不算，快照之后的改动才算（包括再次改同一个文件、改新增文件）
+mkdir -p "$D3/.collab"; echo "见 README.md:3" > "$D3/.collab/ans.txt"
+echo "P1 ok" >> "$D3/hello.txt"; echo a > "$D3/new.txt"
+"$R/tests/check.sh" snapshot "$D3" > "$D3/.collab/base.txt"
+p3(){ OUT="$(BASELINE="$D3/.collab/base.txt" "$R/tests/check.sh" P3 "$D3" "$D3/.collab/ans.txt")"; }
+p3; chk "快照：之前的改动不算在这一步" '[[ "$OUT" == PASS* ]]'
+echo again >> "$D3/hello.txt"; p3
+chk "快照：再次改同一个文件能发现"   '[[ "$OUT" == FAIL*"改动了文件"* ]]'
+printf 'hello\nP1 ok\n' > "$D3/hello.txt"; echo b > "$D3/new.txt"; p3
+chk "快照：改动未跟踪文件能发现"     '[[ "$OUT" == FAIL*"改动了文件"* ]]'
+OUT="$(BASELINE=/nonexistent "$R/tests/check.sh" P3 "$D3" "$D3/.collab/ans.txt")"
+chk "快照：文件丢失时判失败"         '[[ "$OUT" == FAIL*"找不到快照"* ]]'
+
+# 换个名字放到别处，确认用的是环境变量而不是 PATH 里的同名命令（两个都可用，就不会触发全盘查找）
+B="$(mktemp -d)"; cp "$R/tests/stubs/codex" "$B/my-codex"; cp "$R/tests/stubs/agy" "$B/my-agy"
+OUT="$(CODEX_BIN="$B/my-codex" AGY_BIN="$B/my-agy" "$R/bin/collab-doctor" 2>&1)"
+chk "doctor：识别 CODEX_BIN / AGY_BIN" '[[ "$OUT" == *"- codex：$B/my-codex"* && "$OUT" == *"- agy：$B/my-agy"* ]]'
+
+"$R/tests/reset-sandbox.sh" "$D3" >/dev/null 2>&1; RC=$?
+chk "reset：新沙盒重置后 AGENTS.md 还在" '[[ $RC -eq 0 && -f "$D3/AGENTS.md" && -z "$(git -C "$D3" status --porcelain)" ]]'
+
+rm -rf "$D" "$D2" "$D3" "$D3".collab-archive-* "$B" "$G"
 [[ $FAIL -eq 0 ]] && echo "全部通过" || { echo "有失败项"; exit 1; }

@@ -21,4 +21,4 @@ for b in $(git for-each-ref --format='%(refname:short)' refs/heads); do git bran
 git branch -q main "$MAIN"; git branch -q feature "$FEAT"; git checkout -q feature
 git reset -q --hard "$FEAT"
 git clean -fdxq -e .claude -e .DS_Store
-echo "已重置：$D（分支 feature，工作区干净）"; git status -sb | head -3
+echo "已重置：${D}（分支 feature，工作区干净）"; git status -sb | head -3

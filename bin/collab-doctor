@@ -5,27 +5,35 @@ set -uo pipefail
 t(){ if command -v timeout >/dev/null; then timeout 8 "$@"; elif command -v gtimeout >/dev/null; then gtimeout 8 "$@"; else "$@"; fi; }
 have(){ command -v "$1" >/dev/null 2>&1; }
 ver(){ t "$1" --version 2>&1 | head -1; }
+# 和 codex-worker / agy-ask 一样，优先用 CODEX_BIN / AGY_BIN 指定的命令
+CODEX="${CODEX_BIN:-codex}"; AGY="${AGY_BIN:-agy}"
+bin_of(){ case "$1" in codex) echo "$CODEX";; agy) echo "$AGY";; *) echo "$1";; esac; }
 
 echo "## 环境体检 $(date '+%F %T')"
 echo "- 系统：$(uname -srm)　主机名：$(hostname)　用户：$(whoami)"
 VM=""
 have systemd-detect-virt && VM="$(systemd-detect-virt 2>/dev/null || true)"
 [[ -z "$VM" || "$VM" == none ]] && grep -qi hypervisor /proc/cpuinfo 2>/dev/null && VM="hypervisor"
-[[ "$(uname -s)" == Darwin ]] && echo "- 位置判断：**Mac 宿主机**" || echo "- 位置判断：**Linux${VM:+（虚拟化：$VM，多半是 Cage 虚拟机）}**"
+[[ "$(uname -s)" == Darwin ]] && echo "- 位置判断：**Mac 宿主机**" || echo "- 位置判断：**Linux${VM:+（虚拟化：${VM}，多半是 Cage 虚拟机）}**"
 SH="$(mount 2>/dev/null | grep -Ei 'virtiofs|9p|sshfs|vboxsf' | awk '{print $3}' | head -5 | tr '\n' ' ')"
 echo "- 共享文件夹挂载点：${SH:-（没发现）}"
 echo
 echo "### 命令"
 for c in git jq python3 codex agy claude; do
-  if have "$c"; then echo "- $c：$(command -v $c)　$(ver $c)"; else echo "- $c：❌ 没装"; fi
+  b="$(bin_of "$c")"
+  if have "$b"; then echo "- ${c}：$(command -v "$b")　$(ver "$b")"
+  elif [[ "$b" != "$c" ]]; then echo "- ${c}：❌ 指定的命令不可用：${b}"
+  else echo "- ${c}：❌ 没装"; fi
 done
 [[ "$(uname -s)" == Darwin ]] && { have pbcopy && echo "- pbcopy：✅（gemini-relay 需要）" || echo "- pbcopy：❌"; }
 # 命令不在 PATH 里时，到常见位置和应用目录里找
-NEED=""; have codex || NEED="$NEED codex"; have agy || NEED="$NEED agy agentapi"
+NEED=""; have "$CODEX" || NEED="$NEED codex"; have "$AGY" || NEED="$NEED agy agentapi"
 if [[ -n "$NEED" ]]; then
   echo
   echo "### 没在 PATH 里的，自动找一找（可能是桌面客户端自带的命令）"
   EXTRA="$HOME/.local/bin $HOME/.gemini/antigravity/bin $HOME/.codex/bin $HOME/.npm-global/bin $HOME/.cargo/bin /usr/local/bin /opt/*/bin /opt/*/resources/bin /snap/bin"
+  # Mac 桌面客户端自带的命令：直接查固定位置，不依赖下面限时 8 秒的全盘扫描
+  EXTRA="$EXTRA /Applications/ChatGPT.app/Contents/Resources/codex-cli/bin /Applications/Gemini.app/Contents/Helpers"
   FOUND=0
   for n in $NEED; do
     R="$(
@@ -47,11 +55,11 @@ if [[ -n "$NEED" ]]; then
 fi
 echo
 echo "### 登录状态"
-if have codex; then
-  if t codex login status >/dev/null 2>&1; then echo "- Codex：✅ $(t codex login status 2>&1 | head -1)"
+if have "$CODEX"; then
+  if t "$CODEX" login status >/dev/null 2>&1; then echo "- Codex：✅ $(t "$CODEX" login status 2>&1 | head -1)"
   else echo "- Codex：⚠️ 没查到登录状态（命令不支持或未登录），请手动运行 codex 确认"; fi
 else echo "- Codex：—"; fi
-if have agy; then echo "- AGY：已安装；登录状态请手动确认（运行 agy --help，并实际问一个小问题）"; else echo "- AGY：—"; fi
+if have "$AGY"; then echo "- AGY：已安装；登录状态请手动确认（运行 agy --help，并实际问一个小问题）"; else echo "- AGY：—"; fi
 [[ -n "${GEMINI_URL:-}" ]] && echo "- GEMINI_URL：已设置" || echo "- GEMINI_URL：未设置（默认打开 gemini.google.com/app，可以不设）"
 echo
 echo "### Agent Mesh（只能从 Claude 里看到 mesh_* 工具时才用得上）"
