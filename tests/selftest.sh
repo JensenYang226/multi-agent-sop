@@ -128,4 +128,20 @@ chk "doctor：识别 CODEX_BIN / AGY_BIN" '[[ "$OUT" == *"- codex：$B/my-codex"
 chk "reset：新沙盒重置后 AGENTS.md 还在" '[[ $RC -eq 0 && -f "$D3/AGENTS.md" && -z "$(git -C "$D3" status --porcelain)" ]]'
 
 rm -rf "$D" "$D2" "$D3" "$D3".collab-archive-* "$B" "$G"
+# ---- lint：bash 3.2（macOS 自带）会把『$变量名』后面紧跟的中文/全角字符当成变量名的一部分，导致 unbound variable ----
+LINT="$(python3 - "$R" <<'PY'
+import re, sys, glob, os
+R = sys.argv[1]
+files = glob.glob(R + "/bin/*") + glob.glob(R + "/tests/*.sh") + glob.glob(R + "/tests/stubs/*") + [R + "/install.sh"]
+pat = re.compile(r"\$[A-Za-z_][A-Za-z0-9_]*[^\x00-\x7f]")
+bad = []
+for f in files:
+    for i, line in enumerate(open(f, encoding="utf-8"), 1):
+        if pat.search(line):
+            bad.append("%s:%d" % (os.path.relpath(f, R), i))
+print(" ".join(bad))
+PY
+)"
+chk "lint：没有『$变量名』后面紧跟中文或全角字符（出错位置：${LINT:-无}）" '[[ -z "$LINT" ]]'
+
 [[ $FAIL -eq 0 ]] && echo "全部通过" || { echo "有失败项"; exit 1; }

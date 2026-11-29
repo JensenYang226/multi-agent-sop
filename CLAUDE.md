@@ -12,11 +12,17 @@
 
 ## 调度通道
 - 派活前先读 `.collab/routing.md`；没有就读 `~/.config/multi-agent-sop/routing.md`；都没有按下面的默认规则。路由表里写明的通道优先于默认规则。
-- 默认用 `bin/` 里的脚本（`codex-worker`、`codex-review`、`agy-ask`），放后台跑，跑完会收到通知，等待期间不消耗额度。
-- 能看到 Agent Mesh 的 `mesh_*` 工具时，只在这几种情况用它：需要宿主机上已登录浏览器的网页任务；脚本调不通（命令找不到、参数报错、没登录）；他要求在面板里看进度。用法：
-  - 任务写进 `.collab/tasks/<编号>.md`，用 `mesh_create_conversation`（`prompt_file` 指向这个文件，`project` 传下面的项目 key 来选角色）。
-  - 发出后先把自己能做的事全部做完，最后才调用 `mesh_wait_reply`，`timeout_seconds` 设为 120；不要连续空等。追加用 `mesh_send_message`，跑偏了用 `mesh_cancel_conversation`。不调用 `mesh_get_history`，除非回执不够用。
-  - 用项目 key 选角色（Agent Mesh 一个项目里只能放一个 Codex，所以每种档位是一个项目）：`sop-write`（Codex 可写，high）、`sop-write-xhigh`（可写，xhigh）、`sop-review`（只读，high）、`sop-review-xhigh`（只读，xhigh）。AGY 用 `project: sop-write` 加 `target: antigravity`。AGY 任务第一行写"只读，不修改任何文件"，交回后用 `git status` 确认。
+- 实测结论（2026-11-29）：Codex 在 Linux 虚拟机和 Mac 上都能用命令行；Agent Mesh 里的 Codex 和 AGY 都跑在 Mac 上；虚拟机里没有 `agy` 命令，Mac 上有。
+- **Codex（写代码、审查）**：默认用脚本 `codex-worker`、`codex-review`，用 Bash 后台运行，跑完会收到通知，等待期间不消耗额度。要联网用 `codex-worker --browser`。
+- **AGY（审文案、问仓库里的问题）**：默认用 Agent Mesh（`project: sop-write`，`target: antigravity`）。要用命令行，就用 `run_command` 在 Mac 上执行 `agy-ask`（先 `uname -s` 确认是 Darwin；`dir` 只能是项目目录内）。
+- 虚拟机里的 Codex 出问题、或需要 Mac 本机环境时，用 `run_command` 在 Mac 上跑同样的脚本；`CODEX_BIN`、`AGY_BIN` 见路由表。
+- 用 Agent Mesh 时：
+  - 任务写进 `.collab/tasks/<编号>.md`，用 `mesh_create_conversation`（`prompt_file` 指向这个文件，`project` 选角色：`sop-write`（Codex 可写，high）、`sop-review`（Codex 只读，high）；`sop-write-xhigh`、`sop-review-xhigh` 建好后才能用）。
+  - 发出后先把自己能做的事做完，最后才调用 `mesh_wait_reply`，`timeout_seconds` 不超过 45（120 会报 `Request timed out`）。没有完成通知，只能轮询，所以要跑几分钟以上的任务不要走 Mesh，改用脚本。
+  - 追加用 `mesh_send_message`；跑偏了用 `mesh_cancel_conversation`（实测能中止正在跑的命令）。不调用 `mesh_get_history` 和 `mesh_list_conversations`，它们会把整段 prompt 重复返回，很费上下文。
+  - Mesh 的 Codex 不能联网（沙箱限制）。联网任务一律用 `codex-worker --browser`。
+  - Mesh 的工作区是面板里配置的文件夹。项目在它的子目录里时，任务开头要写："工作目录是 <子目录>：先 cd 过去，下面所有相对路径都相对于它"；子目录里的 `AGENTS.md` 不会被自动读取，任务里要写明要遵守的规则。
+  - AGY 没法强制只读：任务第一行写"只读，不修改任何文件"，交回后用 `git status` 确认。
 - Gemini App 始终走 `gemini-relay`。
 
 ## 派活给 Codex
@@ -34,7 +40,7 @@
 
 ## 联网与浏览器
 - 读文档、看页面效果、本地 UI 验收、搜一两次核对一个事实，自己做。
-- 要登录的后台、多步或跨网站的流程、要反复尝试的：交给 Codex，写清网址、步骤和要带回什么。需要已登录状态时，有 Agent Mesh 就走宿主机的协作者（`codex-worker`），没有就用 `codex-worker --browser <目录> "任务"`。
+- 要登录的后台、多步或跨网站的流程、要反复尝试的：交给 Codex，写清网址、步骤和要带回什么，用 `codex-worker --browser`（虚拟机和 Mac 上都能联网）。要借用 Mac 上已登录的浏览器会话，这套流程还没验证过，先问用户。
 - 不需要登录的大范围调研：用 `gemini-relay brief --research` 交给 Gemini Deep Research，写清问题、范围、时间段，要求附来源。
 
 ## 审查

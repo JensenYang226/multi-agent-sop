@@ -14,7 +14,11 @@ description: 多 Agent 协作标准流程。Claude 当主控，Codex 写后端�
 - Gemini App 是独享的：大方案的第二份、Deep Research 调研、文案审查都走 `gemini-relay`。
 
 ## 调度通道
-默认用 `bin/` 里的脚本，放后台跑（跑完会通知，等待不耗额度）。有 `mesh_*` 工具（Claude Cage + Agent Mesh）时，只在需要宿主机已登录浏览器、脚本调不通、或用户要在面板看进度时改用 `mesh_create_conversation`（`project` 传 `sop-write` / `sop-write-xhigh` / `sop-review` / `sop-review-xhigh` 选角色；AGY 用 `project: sop-write` + `target: antigravity`）；先做完自己的事再 `mesh_wait_reply`（timeout 120）。Gemini App 始终用 `gemini-relay`。
+先读 `.collab/routing.md` 或 `~/.config/multi-agent-sop/routing.md`，没有就按下面默认：
+- **Codex**（写代码、审查、联网）：`codex-worker` / `codex-review`（`--browser` 联网），Bash 后台运行，跑完会通知，等待不耗额度。
+- **AGY**：默认 Agent Mesh（`project: sop-write` + `target: antigravity`）；虚拟机里没有 `agy`，要命令行就用 `run_command` 在 Mac 上跑 `agy-ask`。
+- Agent Mesh 的 Codex 不能联网，`mesh_wait_reply` 的 timeout 不超过 45 秒，几分钟以上的长任务不要走 Mesh（只能轮询）。细节见 `CLAUDE.md` 的"调度通道"。
+- Gemini App 始终用 `gemini-relay`。
 
 ## 步骤
 1. **理解需求**：查代码、数据、线上状态。小需求直接做，跳到第 5 步。

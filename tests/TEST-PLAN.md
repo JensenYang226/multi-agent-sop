@@ -95,11 +95,10 @@ mkdir -p "$S/.collab/tasks" && cp tests/probes/*.md "$S/.collab/tasks/"
 - "用 `project: sop-write` 执行 P6。" → `check.sh P6`（可写模式能不能联网）
 - P4：发出后，记录 Claude 调了几次 `mesh_wait_reply`、总耗时。再测一次中途 `mesh_cancel_conversation`，确认 P4.txt 没生成。
 
-### C. 通过 `/` 命令使用 Mac 上的 Codex + AGY 命令行
-**这条我不确定触发方式**，请你告诉我（例如是 Cage 提供的宿主机命令，还是 ssh 到 Mac，还是自定义斜杠命令）。无论怎么触发，通过标准一样：
-- Mac 上已安装脚本（`install.sh`）并跑过 `collab-doctor`；
+### C. Mac 上的 Codex + AGY 命令行
+触发方式（已验证）：Cage 里的 Claude 用 `run_command` 工具在 Mac 上执行命令（先 `uname -s` 确认是 Darwin；`dir` 只能是项目目录内）。Mac 上 codex 和 agy 都不在 PATH 里，要设 `CODEX_BIN`、`AGY_BIN`（路径见 `routing.example.md`）。通过标准：
 - 用同一套探针（P1、P5、P2、P3、P6）跑一遍，`check.sh P1` 必须判断为 **Mac 宿主机**；
-- 沙盒里生成的文件，在 Linux 虚拟机里也能看到（共享文件夹两边同步）。
+- 沙盒里生成的文件，在 Linux 虚拟机里也能看到（已验证：SHA-256 一致）。
 
 ### D. 混合
 | 编号 | 组合 | 做法 | 考察 |
@@ -118,3 +117,12 @@ mkdir -p "$S/.collab/tasks" && cp tests/probes/*.md "$S/.collab/tasks/"
 - 任何需要人工介入的步骤、参数报错。
 
 全部测完后，把结论填进 `routing.md`，并提交回仓库。
+
+## 补测（第一轮真机测试后还缺的）
+
+第一轮的结论见 `tests/results/`。还没回答的问题只有一个：**哪条通道更省 Claude 额度**，因为 Claude 5 小时额度的读数没有记录，命令行通道也没测过 P4。
+
+1. **P4 走命令行**：在 Cage 的虚拟机里让 Claude 用后台方式运行 `codex-worker "$S" "$(cat tests/probes/P4-long-wait.md)"`，记录：期间 Claude 有没有调用、完成时有没有自动收到通知、总耗时。
+2. **额度对比**：P4 在 Mesh 和命令行各跑一次，**每次前后各记一次 Claude 5 小时额度的读数**（Claude 桌面版的用量页）。再用 `sleep 290` 的版本各跑一次，看差距有没有随时长拉大（Mesh 要轮询，命令行不用）。
+3. **P5 新探针**：已改成不给文件路径，重跑一次 Mesh 和命令行的 P5，确认续聊真的保留了上下文。
+4. **没验证过的**：借用 Mac 上已登录的浏览器会话（网页登录态）；`sop-write-xhigh` / `sop-review-xhigh` 两个项目；agy 命令行的只读是否能强制。

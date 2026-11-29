@@ -85,18 +85,23 @@ git clone https://github.com/JensenYang226/multi-agent-sop.git ~/multi-agent-sop
 - Claude Code 云端会话：让它把这个仓库加进会话（add repo），再按 `skills/multi-agent-sop/SKILL.md` 执行。云端没有你本机的 Codex / Gemini 登录状态，通常只能用到流程和规则部分。
 - 更新规则：直接在仓库里改、提交，各台机器 `git pull` 就生效。
 
-## 5. 在 Claude Cage 里用（脚本为主，Agent Mesh 作补充）
+## 5. 在 Claude Cage 里用（2026-11-29 真机实测）
 
-在 Cage 虚拟机里装好并登录 Codex 和 Antigravity CLI（它们能访问宿主机的共享文件夹，用的也是同一个账号额度），脚本就能直接用。**默认用脚本**：后台跑完才通知 Claude，等待期间不消耗 Claude 额度。
+[Agent Mesh](https://github.com/pomelopaw/agent-mesh) 是 Cage 的插件。三条通道都测过，结论如下：
 
-[Agent Mesh](https://github.com/pomelopaw/agent-mesh) 的 `mesh_wait_reply` 每次最多等 120 秒，长任务要反复调用，每次都会重发整个上下文，比较费 Claude 额度。所以只在这几种情况用它：
+| | Linux 虚拟机里的命令行 | Mac 上的命令行（Cage 用 `run_command` 调用） | Agent Mesh |
+|---|---|---|---|
+| Codex 跑在哪 | 虚拟机 | Mac | **Mac** |
+| AGY 跑在哪 | ❌ 虚拟机里没有 `agy` | Mac（`agy` 在 Gemini.app 里） | **Mac** |
+| 写文件、续聊、只读审查 | ✅ | ✅ | ✅ |
+| 能联网吗 | 默认不能，`--browser` 能 | 默认不能，`--browser` 能 | ❌ **不能**（只有只读、读写两档，没有联网档） |
+| 长任务怎么等 | 后台运行，跑完通知 | 同左 | ❌ 没有通知，只能 `mesh_wait_reply` 轮询；120 秒会报超时，要 ≤45 秒 |
+| 取消任务 | 手动结束进程 | 同左 | ✅ `mesh_cancel_conversation` 能中止正在跑的命令 |
+| 一次任务耗时 | 约 15–40 秒 | 约 20–60 秒 | 约 15–30 秒 |
 
-| 情况 | 为什么用 Agent Mesh |
-|---|---|
-| 需要登录的网页任务 | 用宿主机上已经登录的浏览器 |
-| 脚本调不通 | 插件走 Codex 官方 `app-server` 和 Antigravity 本地接口，不依赖命令行参数 |
-| 想在面板里看进度、随时取消 | 插件自带界面 |
-| 想接 DeepSeek、Gemini API 等 API 模型 | 插件支持兼容 OpenAI 格式的接口 |
+虚拟机和 Mac 看到的是同一个共享文件夹，路径也完全一样（虚拟机里是 sshfs 挂载，文件的 SHA-256 一致），所以 Agent Mesh 不用做路径映射。
+
+**默认分工**：Codex 用脚本（虚拟机里的命令行），AGY 用 Agent Mesh。需要在 Mac 上执行时，Cage 里的 Claude 用 `run_command`。Claude 5 小时额度的读数这次没记录，所以"哪条通道更省 Claude 额度"还没有实测数据，只有轮询次数：Mesh 跑一个 161 秒的任务调了 3 次 `mesh_wait_reply`。
 
 **设置步骤**
 1. Claude Cage → 插件 → 插件市场，安装 Agent Mesh。
@@ -112,11 +117,13 @@ git clone https://github.com/JensenYang226/multi-agent-sop.git ~/multi-agent-sop
 
 项目 Key 在"编辑协作项目"弹窗里可以改（默认是项目名的小写）。Claude 所在的会话要在这个目录下打开，插件才能知道当前项目。如果界面不允许两个项目用同一个目录，可以给审查用的项目另配一个目录（比如同一仓库的另一个 git worktree）。
 
-4. 照常使用：说"按协作流程做"或者 `/multi-agent-sop`。`CLAUDE.md` 默认用脚本，只在上表的情况下才改走 Agent Mesh，等待时先做完自己的事，再一次等满 120 秒。
+4. 照常使用：说"按协作流程做"或者 `/multi-agent-sop`。`CLAUDE.md` 的默认分工见上；用 Agent Mesh 时先做完自己的事，再等结果，`timeout_seconds` 不超过 45。
 
 **要注意的**
 - 协作项目是按项目配置的，每个新项目都要在面板里建一次。
 - AGY 那边插件没法强制只读，规则里要求任务第一行写明只读，交回后用 `git status` 核对。
+- 工作区外层不是 git 仓库、沙盒在子目录里也能正常工作，但子目录里的 `AGENTS.md` 不会被 Codex 自动读取，任务里要写明规则。
+- `mesh_list_conversations` 会把同一批数据重复返回并带完整 prompt，很费上下文，规则里要求不调用。
 - 可选：Agent Mesh 支持自定义 OpenAI 兼容接口。Gemini API（AI Studio）也提供 OpenAI 兼容接口，可以作为一个能自动调用的 Gemini 协作者。但它用的是 API 额度（免费层或按量付费），**不是** AI Pro 订阅的额度，限额和数据政策请自己确认。
 
 ## 6. 没有照搬的部分
