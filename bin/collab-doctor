@@ -20,6 +20,31 @@ for c in git jq python3 codex agy claude; do
   if have "$c"; then echo "- $c：$(command -v $c)　$(ver $c)"; else echo "- $c：❌ 没装"; fi
 done
 [[ "$(uname -s)" == Darwin ]] && { have pbcopy && echo "- pbcopy：✅（gemini-relay 需要）" || echo "- pbcopy：❌"; }
+# 命令不在 PATH 里时，到常见位置和应用目录里找
+NEED=""; have codex || NEED="$NEED codex"; have agy || NEED="$NEED agy agentapi"
+if [[ -n "$NEED" ]]; then
+  echo
+  echo "### 没在 PATH 里的，自动找一找（可能是桌面客户端自带的命令）"
+  EXTRA="$HOME/.local/bin $HOME/.gemini/antigravity/bin $HOME/.codex/bin $HOME/.npm-global/bin $HOME/.cargo/bin /usr/local/bin /opt/*/bin /opt/*/resources/bin /snap/bin"
+  FOUND=0
+  for n in $NEED; do
+    R="$(
+      for d in $EXTRA; do [[ -x "$d/$n" && ! -d "$d/$n" ]] && echo "$d/$n"; done
+      t find / -xdev -maxdepth 8 \( -path /proc -o -path /sys -o -path /dev \) -prune -o -type f -perm -u+x -name "$n" -print 2>/dev/null | head -8
+    )"
+    R="$(echo "$R" | grep -v '/tests/stubs/' | grep . | sort -u | head -5)"
+    [[ -n "$R" ]] && { echo "$R" | sed "s|^|- $n → |"; FOUND=1; }
+  done
+  APPS="$(ls -d /opt/* "$HOME"/Applications/* "$HOME"/.local/share/applications/* 2>/dev/null | grep -Ei 'codex|antigravity' | head -5)"
+  [[ -n "$APPS" ]] && { echo "- 疑似客户端安装位置："; echo "$APPS" | sed 's/^/    /'; }
+  [[ -d "$HOME/.codex" ]] && echo "- 存在 ~/.codex（Codex 在这台机器上用过或登录过）"
+  [[ -d "$HOME/.gemini/antigravity" ]] && echo "- 存在 ~/.gemini/antigravity（Antigravity 在这台机器上用过）"
+  if [[ $FOUND -eq 1 ]]; then
+    echo "- 找到之后：export CODEX_BIN=<上面的路径>、export AGY_BIN=<路径>（写进 ~/.bashrc），再用 \`<路径> --help\` 确认有非交互模式。"
+  else
+    echo "- 没找到：说明这台机器上只有图形客户端、没有可在终端里调用的命令。Codex 请按官方方式安装命令行版（codex --version 能运行即可）；AGY 可以先走 Agent Mesh。"
+  fi
+fi
 echo
 echo "### 登录状态"
 if have codex; then
