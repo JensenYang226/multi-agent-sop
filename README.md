@@ -101,15 +101,16 @@ git clone https://github.com/JensenYang226/multi-agent-sop.git ~/multi-agent-sop
 **设置步骤**
 1. Claude Cage → 插件 → 插件市场，安装 Agent Mesh。
 2. 要用 AGY 的话，在装了 Antigravity 的那台机器上运行 Agent Mesh 仓库里的 `sidecar/bridge_sidecar.py`（监听本机 `127.0.0.1:18765`）。不用 AGY 可以跳过。
-3. 在 Agent Mesh 面板给每个项目建一个协作项目，工作区选项目目录，添加这几个协作者。名字要和下表一致，`CLAUDE.md` 按名字选：
+3. 在 Agent Mesh 面板建协作项目。**一个项目里只能放一个 Codex**（添加时没有名字输入框，名字取自文件夹名；同一工作区再添加会替换原来的），所以每种档位建一个项目，用**项目 Key** 区分，Claude 调用时传 `project` 参数：
 
-| 协作者名字 | 类型 | 沙箱 | 推理深度 | 用途 |
-|---|---|---|---|---|
-| `codex-worker` | Codex | workspace-write | high | 日常后端、数据、修 bug |
-| `codex-deep` | Codex | workspace-write | xhigh | 钱、权限、登录、对外消息相关的任务 |
-| `codex-review` | Codex | read-only | high | PR 审查 |
-| `codex-review-deep` | Codex | read-only | xhigh | 改动碰到敏感文件时的审查 |
-| `antigravity` | Antigravity | — | — | 审文案、小而急的仓库问题（共享额度） |
+| 项目 Key | 工作区 | 协作者 | 沙箱 | 推理深度 | 用途 |
+|---|---|---|---|---|---|
+| `sop-write` | 项目目录 | Codex ＋ Antigravity | 读写 | high | 日常后端、数据、修 bug；AGY 也放这个项目（`target: antigravity`） |
+| `sop-write-xhigh` | 同一目录 | Codex | 读写 | xhigh | 钱、权限、登录、对外消息相关的任务 |
+| `sop-review` | 同一目录 | Codex | 只读 | high | PR 审查 |
+| `sop-review-xhigh` | 同一目录 | Codex | 只读 | xhigh | 改动碰到敏感文件时的审查 |
+
+项目 Key 在"编辑协作项目"弹窗里可以改（默认是项目名的小写）。Claude 所在的会话要在这个目录下打开，插件才能知道当前项目。如果界面不允许两个项目用同一个目录，可以给审查用的项目另配一个目录（比如同一仓库的另一个 git worktree）。
 
 4. 照常使用：说"按协作流程做"或者 `/multi-agent-sop`。`CLAUDE.md` 默认用脚本，只在上表的情况下才改走 Agent Mesh，等待时先做完自己的事，再一次等满 120 秒。
 

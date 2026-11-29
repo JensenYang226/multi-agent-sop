@@ -14,9 +14,9 @@
 - 派活前先读 `.collab/routing.md`；没有就读 `~/.config/multi-agent-sop/routing.md`；都没有按下面的默认规则。路由表里写明的通道优先于默认规则。
 - 默认用 `bin/` 里的脚本（`codex-worker`、`codex-review`、`agy-ask`），放后台跑，跑完会收到通知，等待期间不消耗额度。
 - 能看到 Agent Mesh 的 `mesh_*` 工具时，只在这几种情况用它：需要宿主机上已登录浏览器的网页任务；脚本调不通（命令找不到、参数报错、没登录）；他要求在面板里看进度。用法：
-  - 任务写进 `.collab/tasks/<编号>.md`，用 `mesh_create_conversation`（`prompt_file` 指向这个文件，`target` 选协作者）。
+  - 任务写进 `.collab/tasks/<编号>.md`，用 `mesh_create_conversation`（`prompt_file` 指向这个文件，`project` 传下面的项目 key 来选角色）。
   - 发出后先把自己能做的事全部做完，最后才调用 `mesh_wait_reply`，`timeout_seconds` 设为 120；不要连续空等。追加用 `mesh_send_message`，跑偏了用 `mesh_cancel_conversation`。不调用 `mesh_get_history`，除非回执不够用。
-  - 协作者按名字选：`codex-worker`（可写，high）、`codex-deep`（可写，xhigh）、`codex-review`（只读，high）、`codex-review-deep`（只读，xhigh）、`antigravity`（AGY）。AGY 任务第一行写"只读，不修改任何文件"，交回后用 `git status` 确认。
+  - 用项目 key 选角色（Agent Mesh 一个项目里只能放一个 Codex，所以每种档位是一个项目）：`sop-write`（Codex 可写，high）、`sop-write-xhigh`（可写，xhigh）、`sop-review`（只读，high）、`sop-review-xhigh`（只读，xhigh）。AGY 用 `project: sop-write` 加 `target: antigravity`。AGY 任务第一行写"只读，不修改任何文件"，交回后用 `git status` 确认。
 - Gemini App 始终走 `gemini-relay`。
 
 ## 派活给 Codex

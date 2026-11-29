@@ -5,10 +5,10 @@
 
 | 角色 | 通道 | 备注 |
 |---|---|---|
-| 写代码（Codex） | 脚本 `codex-worker`（Linux 虚拟机） | 填：脚本 / Agent Mesh `codex-worker` / Mac 命令行 |
+| 写代码（Codex） | 脚本 `codex-worker`（Linux 虚拟机） | 填：脚本 / Agent Mesh `sop-write` / Mac 命令行 |
 | 敏感任务（Codex xhigh） | 脚本 `codex-worker --deep` | |
 | 审查 PR | 脚本 `codex-review` | |
-| AGY 问答、审文案 | Agent Mesh `antigravity` | 填：脚本 `agy-ask` / Agent Mesh / Mac 命令行 |
+| AGY 问答、审文案 | Agent Mesh（`sop-write` + `antigravity`） | 填：脚本 `agy-ask` / Agent Mesh / Mac 命令行 |
 | 联网、登录类任务 | 脚本 `codex-worker --browser` | 若 Mesh 的可写模式能联网，可改成 Mesh |
 | Gemini App | `gemini-relay` | 固定，没有别的选择 |
 

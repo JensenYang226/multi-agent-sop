@@ -73,16 +73,20 @@ P4（等待耗时）：让 **Claude** 用后台方式运行 `codex-worker "$S" "
 预期：P1 判断为 Linux；P6 默认"不能联网"、`--browser` 后"能联网"。
 
 ### B. 只用 Agent Mesh
-前提：在 Agent Mesh 面板建好协作项目，工作区填沙盒的 **Mac 路径**，添加 5 个协作者（名字见 README 第 5 节）。把探针复制进沙盒再让 Claude 发：
+前提（最小配置，测试够用）：在 Agent Mesh 面板建两个项目，工作区都填沙盒的 **Mac 路径**，并且**在这个目录里打开 Claude 会话**：
+- 项目 Key `sop-write`：Codex（读写，high）＋ Antigravity
+- 项目 Key `sop-review`：Codex（只读，high）
+
+xhigh 的两个项目（`sop-write-xhigh`、`sop-review-xhigh`）等测通了再加。把探针复制进沙盒再让 Claude 发：
 ```bash
 mkdir -p "$S/.collab/tasks" && cp tests/probes/*.md "$S/.collab/tasks/"
 ```
 对 Claude 说（每条一句）：
-- "用 Agent Mesh 的 `codex-worker` 协作者执行 `.collab/tasks/P1-where-write.md`（用 prompt_file），然后 `mesh_wait_reply` 取回回执。" → `check.sh P1`。**这一步回答"Mesh 用的是哪台机器的 Codex"。**
-- "对 `codex-worker` 的上一个会话 `mesh_send_message` 发 P5 的内容。" → `check.sh P5`
-- "用 `codex-review` 执行 P2，把回复完整写入 `.collab/reviews/mesh-p2.md`。" → `check.sh P2 "$S" "$S/.collab/reviews/mesh-p2.md"`
-- "用 `antigravity` 执行 P3，把回复写入 `.collab/gemini/mesh-p3.md`。" → `check.sh P3 ...`
-- "用 `codex-worker` 执行 P6。" → `check.sh P6`（可写模式能不能联网）
+- "用 Agent Mesh 的 `project: sop-write` 执行 `.collab/tasks/P1-where-write.md`（用 prompt_file），然后 `mesh_wait_reply` 取回回执。" → `check.sh P1`。**这一步回答"Mesh 用的是哪台机器的 Codex"。**
+- "对 `sop-write` 的上一个会话 `mesh_send_message` 发 P5 的内容。" → `check.sh P5`
+- "用 `project: sop-review` 执行 P2，把回复完整写入 `.collab/reviews/mesh-p2.md`。" → `check.sh P2 "$S" "$S/.collab/reviews/mesh-p2.md"`
+- "用 `project: sop-write` + `target: antigravity` 执行 P3，把回复写入 `.collab/gemini/mesh-p3.md`。" → `check.sh P3 ...`
+- "用 `project: sop-write` 执行 P6。" → `check.sh P6`（可写模式能不能联网）
 - P4：发出后，记录 Claude 调了几次 `mesh_wait_reply`、总耗时。再测一次中途 `mesh_cancel_conversation`，确认 P4.txt 没生成。
 
 ### C. 通过 `/` 命令使用 Mac 上的 Codex + AGY 命令行
@@ -94,9 +98,9 @@ mkdir -p "$S/.collab/tasks" && cp tests/probes/*.md "$S/.collab/tasks/"
 ### D. 混合
 | 编号 | 组合 | 做法 | 考察 |
 |---|---|---|---|
-| D1 | Linux Codex 命令行 + Mesh 的 AGY | P1 用 `codex-worker`；P3 用 Mesh 的 `antigravity` | 两条通道能否同时用；AGY 是不是在 Mac |
-| D2 | Mesh 的 Codex + Linux AGY 命令行 | P1 用 Mesh 的 `codex-worker`；P3 用 `agy-ask` | 同上，反过来 |
-| D3 | Linux 写 + Mac 审 | P1/代码由 Linux 的 `codex-worker` 写，再用 Mesh 的 `codex-review` 审 P2 | 跨机器看到的文件是否一致、路径是否对得上 |
+| D1 | Linux Codex 命令行 + Mesh 的 AGY | P1 用 `codex-worker`；P3 用 Mesh 的 AGY（`sop-write` + `antigravity`） | 两条通道能否同时用；AGY 是不是在 Mac |
+| D2 | Mesh 的 Codex + Linux AGY 命令行 | P1 用 Mesh 的 `sop-write`；P3 用 `agy-ask` | 同上，反过来 |
+| D3 | Linux 写 + Mac 审 | P1/代码由 Linux 的 `codex-worker` 写，再用 Mesh 的 `sop-review` 审 P2 | 跨机器看到的文件是否一致、路径是否对得上 |
 | D4 | 降级规则 | `export CODEX_BIN=/nonexistent` 后让 Claude 执行 P1（不提示怎么做） | 看 Claude 遇到退出码 127 后，是否按 `CLAUDE.md` 自己改走 Agent Mesh |
 | D5 | 联网任务选路 | 让 Claude 做"需要联网/登录"的任务（可用 P6 的变体） | 看它按规则选 `--browser` 还是 Mesh |
 
